@@ -6,8 +6,8 @@ import { invokeUpdateStatusExtension } from "../_shared/power-automate.ts";
 const ACTION_TO_STATUS: Record<string, string> = {
   Aprovar: "Aprovada",
   Reprovar: "Reprovada",
-  "Solicitar complementação": "Complementação solicitada",
-  "Iniciar análise": "Em análise",
+  "Marcar como Paga": "Paga",
+  "Retornar para Pendente": "Pendente",
 };
 
 Deno.serve(async (req) => {
@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   const novoStatus = ACTION_TO_STATUS[acao];
   const { data: current, error: fetchError } = await auth.adminClient
     .from("disponibilidades_mirror")
-    .select("id, sharepoint_item_id, protocolo, status, valor_solicitado")
+    .select("id, sharepoint_item_id, protocolo, status, valor_solicitado, valor_aprovado")
     .eq("sharepoint_item_id", sharepointItemId)
     .is("deleted_at", null)
     .maybeSingle();
@@ -51,13 +51,20 @@ Deno.serve(async (req) => {
     });
   }
 
+  const resolvedValorAprovado =
+    acao === "Aprovar"
+      ? (valorAprovado ?? current.valor_solicitado)
+      : acao === "Marcar como Paga"
+        ? (current.valor_aprovado ?? valorAprovado ?? current.valor_solicitado)
+        : null;
+
   await auth.adminClient.from("validacoes").insert({
     disponibilidade_id: current.id,
     sharepoint_item_id: current.sharepoint_item_id,
     acao,
     status_anterior: current.status,
     status_novo: novoStatus,
-    valor_aprovado: acao === "Aprovar" ? (valorAprovado ?? current.valor_solicitado) : null,
+    valor_aprovado: resolvedValorAprovado,
     parecer: String(parecer).trim(),
     validated_by: auth.user.id,
   });
@@ -66,7 +73,7 @@ Deno.serve(async (req) => {
     .from("disponibilidades_mirror")
     .update({
       status: novoStatus,
-      valor_aprovado: acao === "Aprovar" ? (valorAprovado ?? current.valor_solicitado) : null,
+      valor_aprovado: resolvedValorAprovado,
     })
     .eq("id", current.id);
 

@@ -88,7 +88,7 @@ export function DisponibilidadeDetailPage() {
     if (!item || !user) return;
     setActionMsg(null);
     const parsedValor =
-      values.acao === 'Aprovar' && values.valorAprovado
+      (values.acao === 'Aprovar' || values.acao === 'Marcar como Paga') && values.valorAprovado
         ? Number(values.valorAprovado.replace(',', '.'))
         : undefined;
 
@@ -152,7 +152,7 @@ export function DisponibilidadeDetailPage() {
             )}
           </div>
           <p className="text-sm text-slate-500">
-            {item.empresa} • Contrato <span className="font-mono">{item.contrato}</span>
+            {item.empresa} • Regional {item.regional} • Obra <span className="font-mono">{item.obra}</span>
           </p>
         </div>
 
@@ -203,8 +203,20 @@ export function DisponibilidadeDetailPage() {
                 <dd className="font-medium text-slate-900">{item.solicitante}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">Obra vinculada</dt>
-                <dd className="font-medium text-slate-900">{item.obra_codigo ?? 'Não definida'}</dd>
+                <dt className="text-xs text-slate-500">Empresa</dt>
+                <dd className="font-medium text-slate-900">{item.empresa}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Regional</dt>
+                <dd className="font-medium text-slate-900">{item.regional}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Obra</dt>
+                <dd className="font-mono font-semibold text-slate-900">{item.obra}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Pasta no SharePoint</dt>
+                <dd className="font-mono text-xs text-slate-800">{item.caminho_pasta}</dd>
               </div>
               <div>
                 <dt className="text-xs text-slate-500">Data inicial</dt>
@@ -215,8 +227,8 @@ export function DisponibilidadeDetailPage() {
                 <dd className="font-medium text-slate-900">{formatDateBR(item.data_fim)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">Pasta no SharePoint</dt>
-                <dd className="font-mono text-xs text-slate-800">{item.caminho_pasta}</dd>
+                <dt className="text-xs text-slate-500">Sincronização</dt>
+                <dd className="font-medium text-slate-900">{item.sync_status}</dd>
               </div>
               <div>
                 <dt className="text-xs text-slate-500">Valor solicitado</dt>
@@ -229,10 +241,6 @@ export function DisponibilidadeDetailPage() {
                 <dd className="text-base font-bold text-emerald-700">
                   {item.valor_aprovado !== null ? formatCurrency(item.valor_aprovado) : 'Pendente'}
                 </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">Sincronização</dt>
-                <dd className="font-medium text-slate-900">{item.sync_status}</dd>
               </div>
               <div className="sm:col-span-2 lg:col-span-3">
                 <dt className="text-xs text-slate-500">Justificativa</dt>
@@ -270,7 +278,7 @@ export function DisponibilidadeDetailPage() {
             <CardContent>
               {!allowValidate ? (
                 <Alert variant="warning">
-                  Seu perfil ({user?.role}) não possui permissão para aprovar, reprovar ou solicitar complementação.
+                  Seu perfil ({user?.role}) não possui permissão para alterar o status desta disponibilidade.
                 </Alert>
               ) : (
                 <form onSubmit={handleSubmit(onValidate)} className="space-y-4">
@@ -280,8 +288,8 @@ export function DisponibilidadeDetailPage() {
                       <Select id="val-acao" {...register('acao')}>
                         <option value="Aprovar">Aprovar</option>
                         <option value="Reprovar">Reprovar</option>
-                        <option value="Solicitar complementação">Solicitar complementação</option>
-                        <option value="Iniciar análise">Iniciar análise</option>
+                        <option value="Marcar como Paga">Marcar como Paga</option>
+                        <option value="Retornar para Pendente">Retornar para Pendente</option>
                       </Select>
                     </div>
 
@@ -308,8 +316,8 @@ export function DisponibilidadeDetailPage() {
                   </div>
 
                   <Alert variant="info">
-                    A aprovação não significa pagamento realizado. O financeiro controla lotes e liquidações em
-                    módulos separados.
+                    A aprovação não significa pagamento realizado. O status <strong>Paga</strong> deve ser aplicado
+                    somente após confirmação financeira.
                   </Alert>
 
                   <div className="flex justify-end">

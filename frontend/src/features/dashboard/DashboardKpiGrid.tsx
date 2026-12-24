@@ -6,9 +6,9 @@ export function DashboardKpiGrid({ kpis }: { kpis: DashboardSnapshot['kpis'] }) 
   const countCards = [
     { label: 'Total de disponibilidades', value: kpis.total, accent: 'text-slate-900' },
     { label: 'Pendentes', value: kpis.pendentes, accent: 'text-amber-700' },
-    { label: 'Em análise', value: kpis.emAnalise, accent: 'text-brand-700' },
     { label: 'Aprovadas', value: kpis.aprovadas, accent: 'text-emerald-700' },
     { label: 'Reprovadas', value: kpis.reprovadas, accent: 'text-red-700' },
+    { label: 'Pagas', value: kpis.pagas, accent: 'text-brand-700' },
   ];
 
   const valueCards = [

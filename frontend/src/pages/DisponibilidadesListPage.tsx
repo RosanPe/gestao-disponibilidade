@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, Search } from 'lucide-react';
-import { getAllActiveAvailabilities, listAvailabilities } from '@/services/availabilityService';
-import type { Disponibilidade } from '@/types/domain';
+import { listAvailabilities } from '@/services/availabilityService';
+import {
+  AVAILABILITY_STATUSES,
+  EMPRESAS_PERMITIDAS,
+  REGIONAIS_PERMITIDAS,
+  type Disponibilidade,
+} from '@/types/domain';
 import { formatCurrency, formatDateBR, formatDateTimeBR } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/form-controls';
@@ -18,26 +23,18 @@ export function DisponibilidadesListPage() {
 
   const [search, setSearch] = useState('');
   const [empresa, setEmpresa] = useState('');
-  const [contrato, setContrato] = useState('');
+  const [regional, setRegional] = useState('');
+  const [obra, setObra] = useState('');
   const [status, setStatus] = useState('');
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState('');
-
-  const [empresas, setEmpresas] = useState<string[]>([]);
-  const [contratos, setContratos] = useState<string[]>([]);
-
-  useEffect(() => {
-    void getAllActiveAvailabilities().then((all) => {
-      setEmpresas(Array.from(new Set(all.map((i) => i.empresa))).sort());
-      setContratos(Array.from(new Set(all.map((i) => i.contrato))).sort());
-    });
-  }, []);
 
   useEffect(() => {
     void listAvailabilities({
       search,
       empresa,
-      contrato,
+      regional,
+      obra,
       status,
       dataInicio,
       dataFim,
@@ -47,7 +44,7 @@ export function DisponibilidadesListPage() {
       setItems(res.items);
       setTotal(res.total);
     });
-  }, [search, empresa, contrato, status, dataInicio, dataFim, page]);
+  }, [search, empresa, regional, obra, status, dataInicio, dataFim, page]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -71,7 +68,7 @@ export function DisponibilidadesListPage() {
             <div className="relative lg:col-span-2">
               <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
               <Input
-                placeholder="Buscar protocolo, solicitante, empresa…"
+                placeholder="Buscar protocolo, solicitante, obra…"
                 className="pl-9"
                 value={search}
                 onChange={(e) => {
@@ -90,7 +87,7 @@ export function DisponibilidadesListPage() {
               }}
             >
               <option value="">Todas empresas</option>
-              {empresas.map((emp) => (
+              {EMPRESAS_PERMITIDAS.map((emp) => (
                 <option key={emp} value={emp}>
                   {emp}
                 </option>
@@ -98,17 +95,17 @@ export function DisponibilidadesListPage() {
             </Select>
 
             <Select
-              aria-label="Contrato"
-              value={contrato}
+              aria-label="Regional"
+              value={regional}
               onChange={(e) => {
-                setContrato(e.target.value);
+                setRegional(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">Todos contratos</option>
-              {contratos.map((ct) => (
-                <option key={ct} value={ct}>
-                  {ct}
+              <option value="">Todas regionais</option>
+              {REGIONAIS_PERMITIDAS.map((reg) => (
+                <option key={reg} value={reg}>
+                  {reg}
                 </option>
               ))}
             </Select>
@@ -122,14 +119,25 @@ export function DisponibilidadesListPage() {
               }}
             >
               <option value="">Todos status</option>
-              <option value="Pendente">Pendente</option>
-              <option value="Em análise">Em análise</option>
-              <option value="Aprovada">Aprovada</option>
-              <option value="Reprovada">Reprovada</option>
-              <option value="Complementação solicitada">Complementação solicitada</option>
+              {AVAILABILITY_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
             </Select>
 
-            <div className="flex gap-1.5">
+            <Input
+              placeholder="Obra (ex.: 010260000)"
+              aria-label="Obra"
+              value={obra}
+              inputMode="numeric"
+              onChange={(e) => {
+                setObra(e.target.value.replace(/\D/g, ''));
+                setPage(1);
+              }}
+            />
+
+            <div className="flex gap-1.5 sm:col-span-2 lg:col-span-2">
               <Input
                 type="date"
                 aria-label="Data inicial"
@@ -158,7 +166,8 @@ export function DisponibilidadesListPage() {
                   <Th>Protocolo</Th>
                   <Th>Solicitante</Th>
                   <Th>Empresa</Th>
-                  <Th>Contrato</Th>
+                  <Th>Regional</Th>
+                  <Th>Obra</Th>
                   <Th>Período</Th>
                   <Th className="text-right">Valor Solicitado</Th>
                   <Th>Status</Th>
@@ -169,7 +178,7 @@ export function DisponibilidadesListPage() {
               <tbody>
                 {items.length === 0 ? (
                   <tr>
-                    <Td colSpan={9} className="py-10 text-center text-slate-500">
+                    <Td colSpan={10} className="py-10 text-center text-slate-500">
                       Nenhum registro encontrado com os filtros aplicados.
                     </Td>
                   </tr>
@@ -178,8 +187,9 @@ export function DisponibilidadesListPage() {
                     <tr key={item.id} className="hover:bg-slate-50">
                       <Td className="font-mono text-xs font-semibold text-slate-900">{item.protocolo}</Td>
                       <Td className="font-medium text-slate-900">{item.solicitante}</Td>
-                      <Td>{item.empresa}</Td>
-                      <Td className="font-mono text-xs">{item.contrato}</Td>
+                      <Td className="whitespace-nowrap">{item.empresa}</Td>
+                      <Td>{item.regional}</Td>
+                      <Td className="font-mono text-xs">{item.obra}</Td>
                       <Td className="whitespace-nowrap text-xs">
                         {formatDateBR(item.data_inicio)} — {formatDateBR(item.data_fim)}
                       </Td>

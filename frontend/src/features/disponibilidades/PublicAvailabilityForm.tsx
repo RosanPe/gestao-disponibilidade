@@ -3,28 +3,58 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
 import { Send, Paperclip } from 'lucide-react';
-import { availabilityFormSchema, buildFlow01Payload, type AvailabilityFormValues } from '@/schemas/availabilitySchema';
+import {
+  availabilityFormSchema,
+  buildFlow01Payload,
+  sanitizeNumericAmount,
+  sanitizeOnlyDigits,
+  type AvailabilityFormValues,
+} from '@/schemas/availabilitySchema';
+import {
+  EMPRESAS_PERMITIDAS,
+  REGIONAIS_PERMITIDAS,
+  type Flow01FilePayload,
+} from '@/types/domain';
 import { submitAvailability } from '@/services/availabilityService';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Textarea } from '@/components/ui/form-controls';
+import { Input, Label, Select, Textarea } from '@/components/ui/form-controls';
 import { Alert } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB por arquivo
+
+function fileToBase64Payload(file: File): Promise<Flow01FilePayload> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve({ nome: file.name, conteudoBase64: base64 });
+    };
+    reader.onerror = () => reject(new Error(`Falha ao ler o arquivo ${file.name}.`));
+    reader.readAsDataURL(file);
+  });
+}
 
 export function PublicAvailabilityForm() {
   const navigate = useNavigate();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<AvailabilityFormValues>({
     resolver: zodResolver(availabilityFormSchema),
+    mode: 'onChange',
+    reValidateMode: 'onChange',
     defaultValues: {
       solicitante: '',
-      empresa: '',
-      contrato: '',
+      obra: '',
       dataInicio: '',
       dataFim: '',
       valorSolicitado: '',
@@ -33,19 +63,39 @@ export function PublicAvailabilityForm() {
     },
   });
 
+  const dataInicioValue = watch('dataInicio');
+  const obraRegister = register('obra');
+  const valorRegister = register('valorSolicitado');
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFileError(null);
+    const files = Array.from(e.target.files ?? []);
+    const oversized = files.find((f) => f.size > MAX_FILE_SIZE_BYTES);
+    if (oversized) {
+      setFileError(`O arquivo "${oversized.name}" excede o limite de 5 MB.`);
+      e.target.value = '';
+      setSelectedFiles([]);
+      return;
+    }
+    setSelectedFiles(files);
+  };
+
   const onSubmit = async (values: AvailabilityFormValues) => {
     setSubmitError(null);
+    if (fileError) return;
+
     try {
-      // Compatível com o contrato validado do Fluxo 01 (PA_DISPONIBILIDADE_REGISTRAR).
-      // Na Fase 1 enviamos `arquivos: []` no modo demonstração; upload binário será habilitado na integração real.
-      const payload = buildFlow01Payload({ ...values, arquivos: [] });
+      const arquivos =
+        selectedFiles.length > 0 ? await Promise.all(selectedFiles.map(fileToBase64Payload)) : [];
+      const payload = buildFlow01Payload({ ...values, arquivos });
       const result = await submitAvailability(payload);
       navigate('/confirmacao', {
         state: {
           result,
           solicitante: payload.solicitante,
           empresa: payload.empresa,
-          contrato: payload.contrato,
+          regional: payload.regional,
+          obra: payload.obra,
           valorSolicitado: payload.valorSolicitado,
           dataInicio: payload.dataInicio,
           dataFim: payload.dataFim,
@@ -86,14 +136,67 @@ export function PublicAvailabilityForm() {
 
             <div className="space-y-1.5">
               <Label htmlFor="empresa">Empresa *</Label>
-              <Input id="empresa" placeholder="Ex.: Empresa Teste - Energisa" {...register('empresa')} />
+              <Select id="empresa" defaultValue="" {...register('empresa')}>
+                <option value="" disabled>
+                  Selecione a empresa
+                </option>
+                {EMPRESAS_PERMITIDAS.map((emp) => (
+                  <option key={emp} value={emp}>
+                    {emp}
+                  </option>
+                ))}
+              </Select>
               {errors.empresa && <p className="text-xs text-red-600">{errors.empresa.message}</p>}
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="contrato">Contrato *</Label>
-              <Input id="contrato" placeholder="Ex.: CT-2026-TESTE-001" {...register('contrato')} />
-              {errors.contrato && <p className="text-xs text-red-600">{errors.contrato.message}</p>}
+              <Label htmlFor="regional">Regional *</Label>
+              <Select id="regional" defaultValue="" {...register('regional')}>
+                <option value="" disabled>
+                  Selecione a regional
+                </option>
+                {REGIONAIS_PERMITIDAS.map((reg) => (
+                  <option key={reg} value={reg}>
+                    {reg}
+                  </option>
+                ))}
+              </Select>
+              {errors.regional && <p className="text-xs text-red-600">{errors.regional.message}</p>}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="obra">Obra *</Label>
+              <Input
+                id="obra"
+                placeholder="Ex.: 010260000"
+                inputMode="numeric"
+                maxLength={20}
+                {...obraRegister}
+                onChange={(e) => {
+                  const sanitized = sanitizeOnlyDigits(e.target.value);
+                  e.target.value = sanitized;
+                  setValue('obra', sanitized, { shouldValidate: true, shouldDirty: true });
+                }}
+              />
+              {errors.obra && <p className="text-xs text-red-600">{errors.obra.message}</p>}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="valorSolicitado">Valor solicitado (R$) *</Label>
+              <Input
+                id="valorSolicitado"
+                placeholder="Ex.: 1500.00"
+                inputMode="decimal"
+                {...valorRegister}
+                onChange={(e) => {
+                  const sanitized = sanitizeNumericAmount(e.target.value);
+                  e.target.value = sanitized;
+                  setValue('valorSolicitado', sanitized, { shouldValidate: true, shouldDirty: true });
+                }}
+              />
+              {errors.valorSolicitado && (
+                <p className="text-xs text-red-600">{errors.valorSolicitado.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -104,21 +207,8 @@ export function PublicAvailabilityForm() {
 
             <div className="space-y-1.5">
               <Label htmlFor="dataFim">Data final *</Label>
-              <Input id="dataFim" type="date" {...register('dataFim')} />
+              <Input id="dataFim" type="date" min={dataInicioValue || undefined} {...register('dataFim')} />
               {errors.dataFim && <p className="text-xs text-red-600">{errors.dataFim.message}</p>}
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="valorSolicitado">Valor solicitado (R$) *</Label>
-              <Input
-                id="valorSolicitado"
-                placeholder="Ex.: 1500.00"
-                inputMode="decimal"
-                {...register('valorSolicitado')}
-              />
-              {errors.valorSolicitado && (
-                <p className="text-xs text-red-600">{errors.valorSolicitado.message}</p>
-              )}
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -134,7 +224,7 @@ export function PublicAvailabilityForm() {
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="anexos" className="inline-flex items-center gap-1.5">
                 <Paperclip className="h-4 w-4 text-slate-500" />
-                Documentos comprobatórios (PDF ou imagem — opcional no protótipo)
+                Documentos comprobatórios (PDF ou imagem, até 5 MB por arquivo)
               </Label>
               <Input
                 id="anexos"
@@ -142,22 +232,19 @@ export function PublicAvailabilityForm() {
                 multiple
                 accept=".pdf,image/*"
                 className="h-auto py-2"
-                onChange={(e) => setSelectedFiles(Array.from(e.target.files ?? []))}
+                onChange={handleFileChange}
               />
-              {selectedFiles.length > 0 && (
+              {fileError && <p className="text-xs text-red-600">{fileError}</p>}
+              {selectedFiles.length > 0 && !fileError && (
                 <p className="text-xs text-slate-500">
                   {selectedFiles.length} arquivo(s) selecionado(s): {selectedFiles.map((f) => f.name).join(', ')}.
-                  Em produção, serão enviados diretamente ao SharePoint pelo Fluxo 01 (sem armazenamento no Supabase).
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-500">
-              Os anexos permanecem exclusivamente no SharePoint. Nenhum arquivo é gravado no Supabase.
-            </p>
-            <Button type="submit" disabled={isSubmitting} className="sm:w-auto w-full">
+          <div className="flex justify-end border-t border-slate-100 pt-4">
+            <Button type="submit" disabled={isSubmitting || Boolean(fileError)} className="sm:w-auto w-full">
               <Send className="h-4 w-4" />
               {isSubmitting ? 'Enviando…' : 'Enviar Disponibilidade'}
             </Button>

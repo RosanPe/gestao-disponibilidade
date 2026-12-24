@@ -14,6 +14,7 @@ import type {
   SubmitAvailabilityPayload,
   SubmitAvailabilityResult,
   ValidacaoRecord,
+  ValidationAction,
 } from '@/types/domain';
 import { canDeleteAvailability } from '@/types/domain';
 
@@ -25,7 +26,8 @@ const demoAuditLogs: AuditLogEntry[] = [...DEMO_AUDIT_LOGS];
 export interface ListAvailabilityFilters {
   search?: string;
   empresa?: string;
-  contrato?: string;
+  regional?: string;
+  obra?: string;
   status?: string;
   solicitante?: string;
   dataInicio?: string;
@@ -113,7 +115,7 @@ export async function submitAvailability(
 ): Promise<SubmitAvailabilityResult> {
   if (!isSupabaseConfigured || !supabase) {
     // Modo DEMONSTRAÇÃO: nunca simula que houve gravação real no SharePoint/Supabase
-    const nextId = String(Math.max(12, ...demoItems.map((i) => Number(i.sharepoint_item_id) || 0)) + 1);
+    const nextId = String(Math.max(15, ...demoItems.map((i) => Number(i.sharepoint_item_id) || 0)) + 1);
     const protocolo = `DEMO-2026-${nextId.padStart(6, '0')}`;
     const caminhoPasta = `/Documentos/Disponibilidade/${nextId}`;
     const now = new Date().toISOString();
@@ -124,7 +126,8 @@ export async function submitAvailability(
       protocolo,
       solicitante: payload.solicitante,
       empresa: payload.empresa,
-      contrato: payload.contrato,
+      regional: payload.regional,
+      obra: payload.obra,
       data_inicio: payload.dataInicio,
       data_fim: payload.dataFim,
       valor_solicitado: Number(payload.valorSolicitado),
@@ -147,7 +150,13 @@ export async function submitAvailability(
       entity_type: 'disponibilidade',
       sharepoint_item_id: nextId,
       protocolo,
-      metadata: { empresa: payload.empresa, contrato: payload.contrato, valorSolicitado: payload.valorSolicitado },
+      metadata: {
+        empresa: payload.empresa,
+        regional: payload.regional,
+        obra: payload.obra,
+        valorSolicitado: payload.valorSolicitado,
+        quantidadeArquivos: payload.arquivos.length,
+      },
       created_at: now,
     });
 
@@ -187,7 +196,8 @@ export async function listAvailabilities(filters: ListAvailabilityFilters = {}):
     const filtered = demoItems.filter((item) => {
       if (item.deleted_at) return false;
       if (filters.empresa && item.empresa !== filters.empresa) return false;
-      if (filters.contrato && item.contrato !== filters.contrato) return false;
+      if (filters.regional && item.regional !== filters.regional) return false;
+      if (filters.obra && !item.obra.includes(filters.obra.trim())) return false;
       if (filters.status && item.status !== filters.status) return false;
       if (filters.solicitante && !item.solicitante.toLowerCase().includes(filters.solicitante.toLowerCase())) {
         return false;
@@ -195,7 +205,7 @@ export async function listAvailabilities(filters: ListAvailabilityFilters = {}):
       if (filters.dataInicio && item.data_inicio < filters.dataInicio) return false;
       if (filters.dataFim && item.data_fim > filters.dataFim) return false;
       if (search) {
-        const haystack = `${item.protocolo} ${item.solicitante} ${item.empresa} ${item.contrato}`.toLowerCase();
+        const haystack = `${item.protocolo} ${item.solicitante} ${item.empresa} ${item.regional} ${item.obra}`.toLowerCase();
         if (!haystack.includes(search)) return false;
       }
       return true;
@@ -217,7 +227,8 @@ export async function listAvailabilities(filters: ListAvailabilityFilters = {}):
     .range((page - 1) * pageSize, page * pageSize - 1);
 
   if (filters.empresa) query = query.eq('empresa', filters.empresa);
-  if (filters.contrato) query = query.eq('contrato', filters.contrato);
+  if (filters.regional) query = query.eq('regional', filters.regional);
+  if (filters.obra) query = query.ilike('obra', `%${filters.obra.trim()}%`);
   if (filters.status) query = query.eq('status', filters.status);
   if (filters.dataInicio) query = query.gte('data_inicio', filters.dataInicio);
   if (filters.dataFim) query = query.lte('data_fim', filters.dataFim);
@@ -225,7 +236,7 @@ export async function listAvailabilities(filters: ListAvailabilityFilters = {}):
   if (filters.search) {
     const escaped = filters.search.replace(/[%,()]/g, '');
     query = query.or(
-      `protocolo.ilike.%${escaped}%,solicitante.ilike.%${escaped}%,empresa.ilike.%${escaped}%,contrato.ilike.%${escaped}%`,
+      `protocolo.ilike.%${escaped}%,solicitante.ilike.%${escaped}%,empresa.ilike.%${escaped}%,regional.ilike.%${escaped}%,obra.ilike.%${escaped}%`,
     );
   }
 
@@ -303,17 +314,17 @@ export async function getAuditLogs(sharepointItemId?: string): Promise<AuditLogE
 
 export async function validateAvailability(params: {
   sharepointItemId: string;
-  acao: 'Aprovar' | 'Reprovar' | 'Solicitar complementação' | 'Iniciar análise';
+  acao: ValidationAction;
   parecer: string;
   valorAprovado?: number;
   actorEmail: string;
   actorRole: AppRole;
 }): Promise<AvailabilityStatus> {
-  const mapStatus: Record<typeof params.acao, AvailabilityStatus> = {
+  const mapStatus: Record<ValidationAction, AvailabilityStatus> = {
     Aprovar: 'Aprovada',
     Reprovar: 'Reprovada',
-    'Solicitar complementação': 'Complementação solicitada',
-    'Iniciar análise': 'Em análise',
+    'Marcar como Paga': 'Paga',
+    'Retornar para Pendente': 'Pendente',
   };
   const nextStatus = mapStatus[params.acao];
 
@@ -322,7 +333,13 @@ export async function validateAvailability(params: {
     if (!item) throw new Error('Disponibilidade não encontrada.');
     const previousStatus = item.status;
     item.status = nextStatus;
-    item.valor_aprovado = params.acao === 'Aprovar' ? (params.valorAprovado ?? item.valor_solicitado) : null;
+    if (params.acao === 'Aprovar') {
+      item.valor_aprovado = params.valorAprovado ?? item.valor_solicitado;
+    } else if (params.acao === 'Marcar como Paga') {
+      item.valor_aprovado = item.valor_aprovado ?? params.valorAprovado ?? item.valor_solicitado;
+    } else {
+      item.valor_aprovado = null;
+    }
     item.updated_at = new Date().toISOString();
 
     demoValidacoes.unshift({

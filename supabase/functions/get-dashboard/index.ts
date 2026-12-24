@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
   const [{ data: dispRows, error: dispErr }, { data: loteItens }, { data: pagamentos }] = await Promise.all([
     auth.adminClient
       .from("disponibilidades_mirror")
-      .select("empresa, contrato, status, valor_solicitado, valor_aprovado, data_inicio")
+      .select("empresa, regional, obra, status, valor_solicitado, valor_aprovado, data_inicio")
       .is("deleted_at", null),
     auth.adminClient.from("lote_itens").select("valor_incluido"),
     auth.adminClient.from("pagamentos").select("valor_pago, status"),
@@ -31,9 +31,9 @@ Deno.serve(async (req) => {
     kpis: {
       total: rows.length,
       pendentes: rows.filter((r) => r.status === "Pendente").length,
-      emAnalise: rows.filter((r) => r.status === "Em análise").length,
       aprovadas: rows.filter((r) => r.status === "Aprovada").length,
       reprovadas: rows.filter((r) => r.status === "Reprovada").length,
+      pagas: rows.filter((r) => r.status === "Paga").length,
       valorSolicitado: totalValorSolicitado,
       valorAprovado: totalValorAprovado,
       valorEmLotes: totalValorEmLotes,

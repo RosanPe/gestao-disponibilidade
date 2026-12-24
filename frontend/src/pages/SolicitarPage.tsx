@@ -19,17 +19,17 @@ export function SolicitarPage() {
           {
             icon: FileText,
             title: 'Protocolo imediato',
-            desc: 'Registro único vinculado ao SharePoint.',
+            desc: 'Identificador único gerado após o envio.',
           },
           {
             icon: FolderCheck,
-            title: 'Pasta dedicada',
-            desc: 'Documentos organizados automaticamente.',
+            title: 'Documentação organizada',
+            desc: 'Anexos vinculados diretamente à solicitação.',
           },
           {
             icon: ShieldCheck,
-            title: 'Ambiente seguro',
-            desc: 'Arquivos mantidos fora do banco de metadados.',
+            title: 'Validação rastreável',
+            desc: 'Acompanhamento seguro pela equipe responsável.',
           },
         ].map((item) => (
           <div key={item.title} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">

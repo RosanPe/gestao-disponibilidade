@@ -81,7 +81,7 @@ export function LotesPage() {
                     <Td className="font-mono text-xs font-semibold">{item.lote_codigo}</Td>
                     <Td className="font-mono text-xs">{item.protocolo}</Td>
                     <Td className="font-mono text-xs">{item.sharepoint_item_id}</Td>
-                    <Td>{item.obra_codigo ?? '-'}</Td>
+                    <Td className="font-mono text-xs">{item.obra ?? '-'}</Td>
                     <Td className="text-right font-medium">{formatCurrency(item.valor_incluido)}</Td>
                   </tr>
                 ))}

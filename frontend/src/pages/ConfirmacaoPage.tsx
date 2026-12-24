@@ -10,7 +10,8 @@ interface ConfirmationState {
   result?: SubmitAvailabilityResult;
   solicitante?: string;
   empresa?: string;
-  contrato?: string;
+  regional?: string;
+  obra?: string;
   valorSolicitado?: string;
   dataInicio?: string;
   dataFim?: string;
@@ -43,7 +44,7 @@ export function ConfirmacaoPage() {
           memória nesta sessão de protótipo.
         </Alert>
       ) : result.espelhoPendente ? (
-        <Alert variant="warning" title="Registro recebido no SharePoint — sincronização em andamento">
+        <Alert variant="warning" title="Registro recebido — sincronização em andamento">
           {result.mensagem}
         </Alert>
       ) : (
@@ -75,10 +76,16 @@ export function ConfirmacaoPage() {
               <dd className="font-medium text-slate-900">{state.solicitante}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Empresa / Contrato</dt>
-              <dd className="font-medium text-slate-900">
-                {state.empresa} • {state.contrato}
-              </dd>
+              <dt className="text-xs text-slate-500">Empresa</dt>
+              <dd className="font-medium text-slate-900">{state.empresa}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">Regional</dt>
+              <dd className="font-medium text-slate-900">{state.regional}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">Obra</dt>
+              <dd className="font-mono font-medium text-slate-900">{state.obra}</dd>
             </div>
             <div>
               <dt className="text-xs text-slate-500">Período</dt>
@@ -91,10 +98,6 @@ export function ConfirmacaoPage() {
               <dd className="font-medium text-slate-900">
                 {formatCurrency(Number(state.valorSolicitado ?? 0))}
               </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-xs text-slate-500">Pasta prevista no SharePoint</dt>
-              <dd className="font-mono text-xs text-slate-800">{result.caminhoPasta}</dd>
             </div>
           </dl>
 

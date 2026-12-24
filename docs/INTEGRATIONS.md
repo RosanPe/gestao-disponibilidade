@@ -11,26 +11,39 @@ A plataforma integra-se ao SharePoint por meio de **exatamente três fluxos** no
 **Edge Function:** `submit-availability`  
 **Status:** Fluxo de cadastro já validado — payload preservado.
 
-### Payload de entrada (compatível)
+### Payload de entrada (JSON Schema oficial do gatilho)
 ```json
 {
   "solicitante": "João da Silva",
-  "empresa": "Empresa Teste - Energisa",
-  "contrato": "CT-2026-TESTE-001",
+  "empresa": "(RE) ENERGISA",
+  "regional": "Centro",
+  "obra": "010260000",
   "dataInicio": "2026-12-23",
   "dataFim": "2026-12-31",
   "valorSolicitado": "1500.00",
   "justificativa": "Teste completo",
-  "arquivos": []
+  "arquivos": [
+    {
+      "nome": "comprovante.pdf",
+      "conteudoBase64": "<base64-sem-prefixo-data-url>"
+    }
+  ]
 }
 ```
 
-### Mapeamento confirmado na Lista SharePoint
-| Campo do payload | Valor gravado na lista |
+### Domínios permitidos
+- **Empresas:** `(RE) ENERGISA`, `SOLLUZ`, `RENASCER`, `MEGASUL`, `B.TOBACE`
+- **Regionais:** `Oeste`, `Leste`, `Norte`, `Sul`, `Centro`
+- **Obra:** somente dígitos numéricos (ex.: `010260000`)
+- **Status:** `Pendente`, `Aprovada`, `Reprovada`, `Paga`
+
+### Mapeamento na Lista SharePoint
+| Campo do payload | Exemplo gravado na lista |
 |---|---|
 | `solicitante` | `João da Silva` |
-| `empresa` | `Empresa Teste - Energisa` |
-| `contrato` | `CT-2026-TESTE-001` |
+| `empresa` | `(RE) ENERGISA` |
+| `regional` | `Centro` |
+| `obra` | `010260000` |
 | `dataInicio` | `23/12/2026` |
 | `dataFim` | `31/12/2026` |
 | `valorSolicitado` | `1500.00` |

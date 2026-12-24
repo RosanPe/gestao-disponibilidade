@@ -11,8 +11,8 @@ Disponibilizar uma plataforma web corporativa para registro público de disponib
 
 ### Portal Administrativo
 - `/gestao/login`: Acesso via Supabase Auth OTP (`@energisa.com.br`, `shouldCreateUser: false`).
-- `/gestao`: Dashboard executivo com KPIs e gráficos sobre o banco espelho.
-- `/gestao/disponibilidades`: Listagem filtrável, busca textual e paginação.
+- `/gestao`: Dashboard executivo com KPIs, filtros (Empresa, Regional, Status) e comparativo mensal (Ano, Trimestre/Semestre, Valores/Quantidade) sobre o banco espelho.
+- `/gestao/disponibilidades`: Listagem filtrável (Empresa, Regional, Obra, Status, Período), busca textual e paginação.
 - `/gestao/disponibilidades/:id`: Detalhamento com abas *Dados gerais*, *Documentos*, *Validação* e *Histórico*, além de ações operacionais e exclusão protegida.
 - `/gestao/calendario`: Calendário mensal com filtros e detecção de sobreposição de períodos.
 - `/gestao/lotes`: Estrutura inicial de gestão de lotes financeiros.

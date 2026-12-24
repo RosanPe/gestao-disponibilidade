@@ -1,42 +1,54 @@
 import { getAllActiveAvailabilities } from './availabilityService';
 import { DEMO_LOTE_ITENS, DEMO_PAGAMENTOS } from './demoData';
-import type { Disponibilidade } from '@/types/domain';
+import { EMPRESAS_PERMITIDAS, REGIONAIS_PERMITIDAS, type Disponibilidade } from '@/types/domain';
+
+export interface MonthlyMetricRow {
+  chave: string; // YYYY-MM
+  ano: string; // YYYY
+  mesNum: number; // 1..12
+  solicitado: number;
+  aprovado: number;
+  quantidade: number;
+  quantidadeAprovada: number;
+}
 
 export interface DashboardSnapshot {
   kpis: {
     total: number;
     pendentes: number;
-    emAnalise: number;
     aprovadas: number;
     reprovadas: number;
+    pagas: number;
     valorSolicitado: number;
     valorAprovado: number;
     valorEmLotes: number;
     valorPago: number;
     saldoPendente: number;
   };
-  byMonth: Array<{ mes: string; solicitado: number; aprovado: number }>;
+  monthlyRows: MonthlyMetricRow[];
+  availableYears: string[];
   byEmpresa: Array<{ empresa: string; valor: number; quantidade: number }>;
   byStatus: Array<{ status: string; quantidade: number }>;
-  byObra: Array<{ obra: string; valor: number }>;
+  byRegional: Array<{ regional: string; valor: number; quantidade: number }>;
   filterOptions: {
     empresas: string[];
-    contratos: string[];
+    regionais: string[];
   };
 }
 
 export async function loadDashboardSnapshot(filters?: {
   empresa?: string;
-  contrato?: string;
+  regional?: string;
   status?: string;
 }): Promise<DashboardSnapshot> {
   const all = await getAllActiveAvailabilities();
-  const empresas = Array.from(new Set(all.map((i) => i.empresa))).sort();
-  const contratos = Array.from(new Set(all.map((i) => i.contrato))).sort();
+  const availableYears = Array.from(new Set(all.map((i) => i.data_inicio.slice(0, 4)))).sort((a, b) =>
+    b.localeCompare(a),
+  );
 
   const items: Disponibilidade[] = all.filter((i) => {
     if (filters?.empresa && i.empresa !== filters.empresa) return false;
-    if (filters?.contrato && i.contrato !== filters.contrato) return false;
+    if (filters?.regional && i.regional !== filters.regional) return false;
     if (filters?.status && i.status !== filters.status) return false;
     return true;
   });
@@ -52,17 +64,32 @@ export async function loadDashboardSnapshot(filters?: {
     (p) => spIds.has(p.sharepoint_item_id) && p.status === 'Pago',
   ).reduce((sum, p) => sum + p.valor_pago, 0);
 
-  const monthMap = new Map<string, { solicitado: number; aprovado: number }>();
+  const monthMap = new Map<string, MonthlyMetricRow>();
   const empresaMap = new Map<string, { valor: number; quantidade: number }>();
   const statusMap = new Map<string, number>();
-  const obraMap = new Map<string, number>();
+  const regionalMap = new Map<string, { valor: number; quantidade: number }>();
 
   for (const item of items) {
-    const mes = item.data_inicio.slice(0, 7);
-    const m = monthMap.get(mes) ?? { solicitado: 0, aprovado: 0 };
+    const chave = item.data_inicio.slice(0, 7);
+    const ano = item.data_inicio.slice(0, 4);
+    const mesNum = Number(item.data_inicio.slice(5, 7));
+
+    const m = monthMap.get(chave) ?? {
+      chave,
+      ano,
+      mesNum,
+      solicitado: 0,
+      aprovado: 0,
+      quantidade: 0,
+      quantidadeAprovada: 0,
+    };
     m.solicitado += item.valor_solicitado;
     m.aprovado += item.valor_aprovado ?? 0;
-    monthMap.set(mes, m);
+    m.quantidade += 1;
+    if (item.status === 'Aprovada' || item.status === 'Paga') {
+      m.quantidadeAprovada += 1;
+    }
+    monthMap.set(chave, m);
 
     const e = empresaMap.get(item.empresa) ?? { valor: 0, quantidade: 0 };
     e.valor += item.valor_solicitado;
@@ -71,29 +98,33 @@ export async function loadDashboardSnapshot(filters?: {
 
     statusMap.set(item.status, (statusMap.get(item.status) ?? 0) + 1);
 
-    const obraKey = item.obra_codigo ?? 'Sem obra';
-    obraMap.set(obraKey, (obraMap.get(obraKey) ?? 0) + item.valor_solicitado);
+    const r = regionalMap.get(item.regional) ?? { valor: 0, quantidade: 0 };
+    r.valor += item.valor_solicitado;
+    r.quantidade += 1;
+    regionalMap.set(item.regional, r);
   }
 
   return {
     kpis: {
       total: items.length,
       pendentes: items.filter((i) => i.status === 'Pendente').length,
-      emAnalise: items.filter((i) => i.status === 'Em análise').length,
       aprovadas: items.filter((i) => i.status === 'Aprovada').length,
       reprovadas: items.filter((i) => i.status === 'Reprovada').length,
+      pagas: items.filter((i) => i.status === 'Paga').length,
       valorSolicitado,
       valorAprovado,
       valorEmLotes,
       valorPago,
       saldoPendente: Math.max(0, valorAprovado - valorPago),
     },
-    byMonth: Array.from(monthMap.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([mes, vals]) => ({ mes, ...vals })),
+    monthlyRows: Array.from(monthMap.values()).sort((a, b) => a.chave.localeCompare(b.chave)),
+    availableYears,
     byEmpresa: Array.from(empresaMap.entries()).map(([empresa, vals]) => ({ empresa, ...vals })),
     byStatus: Array.from(statusMap.entries()).map(([status, quantidade]) => ({ status, quantidade })),
-    byObra: Array.from(obraMap.entries()).map(([obra, valor]) => ({ obra, valor })),
-    filterOptions: { empresas, contratos },
+    byRegional: Array.from(regionalMap.entries()).map(([regional, vals]) => ({ regional, ...vals })),
+    filterOptions: {
+      empresas: [...EMPRESAS_PERMITIDAS],
+      regionais: [...REGIONAIS_PERMITIDAS],
+    },
   };
 }

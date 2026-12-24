@@ -1,21 +1,37 @@
 export type AppRole = 'ADMIN' | 'GESTOR' | 'ANALISTA' | 'FINANCEIRO' | 'CONSULTA';
 
-export type AvailabilityStatus =
-  | 'Pendente'
-  | 'Em análise'
-  | 'Aprovada'
-  | 'Reprovada'
-  | 'Complementação solicitada'
-  | 'Cancelada';
+export const EMPRESAS_PERMITIDAS = [
+  '(RE) ENERGISA',
+  'SOLLUZ',
+  'RENASCER',
+  'MEGASUL',
+  'B.TOBACE',
+] as const;
+
+export type EmpresaPermitida = (typeof EMPRESAS_PERMITIDAS)[number];
+
+export const REGIONAIS_PERMITIDAS = ['Oeste', 'Leste', 'Norte', 'Sul', 'Centro'] as const;
+
+export type RegionalPermitida = (typeof REGIONAIS_PERMITIDAS)[number];
+
+export const AVAILABILITY_STATUSES = ['Pendente', 'Aprovada', 'Reprovada', 'Paga'] as const;
+
+export type AvailabilityStatus = (typeof AVAILABILITY_STATUSES)[number];
+
+export type ValidationAction =
+  | 'Aprovar'
+  | 'Reprovar'
+  | 'Marcar como Paga'
+  | 'Retornar para Pendente';
 
 export interface Disponibilidade {
   id: string;
   sharepoint_item_id: string;
   protocolo: string;
   solicitante: string;
-  empresa: string;
-  contrato: string;
-  obra_codigo?: string;
+  empresa: EmpresaPermitida | string;
+  regional: RegionalPermitida;
+  obra: string;
   data_inicio: string; // YYYY-MM-DD
   data_fim: string; // YYYY-MM-DD
   valor_solicitado: number;
@@ -80,7 +96,7 @@ export interface LoteItem {
   sharepoint_item_id: string;
   protocolo: string;
   valor_incluido: number;
-  obra_codigo?: string;
+  obra?: string;
 }
 
 export interface Pagamento {
@@ -98,7 +114,7 @@ export interface Pagamento {
 export interface ValidacaoRecord {
   id: string;
   sharepoint_item_id: string;
-  acao: 'Aprovar' | 'Reprovar' | 'Solicitar complementação' | 'Iniciar análise';
+  acao: ValidationAction;
   status_anterior: AvailabilityStatus;
   status_novo: AvailabilityStatus;
   valor_aprovado: number | null;
@@ -128,20 +144,21 @@ export interface AuthorizedUser {
   active: boolean;
 }
 
+export interface Flow01FilePayload {
+  nome: string;
+  conteudoBase64: string;
+}
+
 export interface SubmitAvailabilityPayload {
   solicitante: string;
-  empresa: string;
-  contrato: string;
+  empresa: EmpresaPermitida;
+  regional: RegionalPermitida;
+  obra: string;
   dataInicio: string;
   dataFim: string;
   valorSolicitado: string; // Ex.: "1500.00"
   justificativa: string;
-  arquivos: Array<{
-    nome: string;
-    contentType: string;
-    tamanho: number;
-    conteudoBase64: string;
-  }>;
+  arquivos: Flow01FilePayload[];
   website?: string; // honeypot
 }
 

@@ -33,11 +33,9 @@ export function Badge({ className, variant, ...props }: BadgeProps) {
 export function StatusBadge({ status }: { status: AvailabilityStatus }) {
   const variantMap: Record<AvailabilityStatus, BadgeProps['variant']> = {
     Pendente: 'yellow',
-    'Em análise': 'blue',
     Aprovada: 'green',
     Reprovada: 'red',
-    'Complementação solicitada': 'purple',
-    Cancelada: 'default',
+    Paga: 'blue',
   };
   return <Badge variant={variantMap[status] ?? 'default'}>{status}</Badge>;
 }

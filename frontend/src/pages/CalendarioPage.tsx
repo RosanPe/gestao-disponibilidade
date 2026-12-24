@@ -2,10 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getAllActiveAvailabilities } from '@/services/availabilityService';
-import type { Disponibilidade } from '@/types/domain';
+import {
+  AVAILABILITY_STATUSES,
+  EMPRESAS_PERMITIDAS,
+  REGIONAIS_PERMITIDAS,
+  type Disponibilidade,
+} from '@/types/domain';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/form-controls';
+import { Input, Select } from '@/components/ui/form-controls';
 import { Alert } from '@/components/ui/alert';
 import { formatDateBR } from '@/lib/utils';
 
@@ -16,35 +21,34 @@ export function CalendarioPage() {
   const [year, setYear] = useState(2026);
   const [month, setMonth] = useState(11); // 0-indexed -> Dezembro 2026
   const [empresa, setEmpresa] = useState('');
-  const [contrato, setContrato] = useState('');
+  const [regional, setRegional] = useState('');
+  const [obra, setObra] = useState('');
   const [status, setStatus] = useState('');
 
   useEffect(() => {
     void getAllActiveAvailabilities().then(setItems);
   }, []);
 
-  const empresas = useMemo(() => Array.from(new Set(items.map((i) => i.empresa))).sort(), [items]);
-  const contratos = useMemo(() => Array.from(new Set(items.map((i) => i.contrato))).sort(), [items]);
-
   const filtered = useMemo(
     () =>
       items.filter((i) => {
         if (empresa && i.empresa !== empresa) return false;
-        if (contrato && i.contrato !== contrato) return false;
+        if (regional && i.regional !== regional) return false;
+        if (obra && !i.obra.includes(obra.trim())) return false;
         if (status && i.status !== status) return false;
         return true;
       }),
-    [items, empresa, contrato, status],
+    [items, empresa, regional, obra, status],
   );
 
-  // Detecta sobreposições dentro do mesmo contrato
+  // Detecta sobreposições dentro da mesma obra
   const overlaps = useMemo(() => {
     const found: Array<{ a: Disponibilidade; b: Disponibilidade }> = [];
     for (let i = 0; i < filtered.length; i++) {
       for (let j = i + 1; j < filtered.length; j++) {
         const a = filtered[i];
         const b = filtered[j];
-        if (a.contrato === b.contrato && a.data_inicio <= b.data_fim && b.data_inicio <= a.data_fim) {
+        if (a.obra === b.obra && a.data_inicio <= b.data_fim && b.data_inicio <= a.data_fim) {
           found.push({ a, b });
         }
       }
@@ -85,7 +89,7 @@ export function CalendarioPage() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Calendário</h1>
           <p className="text-sm text-slate-500">
             Visualização mensal sobre <code className="font-mono">disponibilidades_mirror</code> com alerta de
-            sobreposição por contrato.
+            sobreposição por obra.
           </p>
         </div>
 
@@ -102,39 +106,46 @@ export function CalendarioPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
         <Select aria-label="Empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)}>
           <option value="">Todas as empresas</option>
-          {empresas.map((emp) => (
+          {EMPRESAS_PERMITIDAS.map((emp) => (
             <option key={emp} value={emp}>
               {emp}
             </option>
           ))}
         </Select>
-        <Select aria-label="Contrato" value={contrato} onChange={(e) => setContrato(e.target.value)}>
-          <option value="">Todos os contratos</option>
-          {contratos.map((ct) => (
-            <option key={ct} value={ct}>
-              {ct}
+        <Select aria-label="Regional" value={regional} onChange={(e) => setRegional(e.target.value)}>
+          <option value="">Todas as regionais</option>
+          {REGIONAIS_PERMITIDAS.map((reg) => (
+            <option key={reg} value={reg}>
+              {reg}
             </option>
           ))}
         </Select>
+        <Input
+          placeholder="Obra (ex.: 010260000)"
+          aria-label="Obra"
+          value={obra}
+          inputMode="numeric"
+          onChange={(e) => setObra(e.target.value.replace(/\D/g, ''))}
+        />
         <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Todos os status</option>
-          <option value="Pendente">Pendente</option>
-          <option value="Em análise">Em análise</option>
-          <option value="Aprovada">Aprovada</option>
-          <option value="Reprovada">Reprovada</option>
-          <option value="Complementação solicitada">Complementação solicitada</option>
+          {AVAILABILITY_STATUSES.map((st) => (
+            <option key={st} value={st}>
+              {st}
+            </option>
+          ))}
         </Select>
       </div>
 
       {overlaps.length > 0 && (
-        <Alert variant="warning" title={`${overlaps.length} sobreposição(ões) detectada(s) no mesmo contrato`}>
+        <Alert variant="warning" title={`${overlaps.length} sobreposição(ões) detectada(s) na mesma obra`}>
           <ul className="mt-1 list-disc pl-4 space-y-0.5 text-xs">
             {overlaps.map(({ a, b }) => (
               <li key={`${a.id}-${b.id}`}>
-                <strong className="font-mono">{a.contrato}</strong>: {a.protocolo} ({formatDateBR(a.data_inicio)}–
+                <strong className="font-mono">{a.obra}</strong>: {a.protocolo} ({formatDateBR(a.data_inicio)}–
                 {formatDateBR(a.data_fim)}) sobrepõe {b.protocolo} ({formatDateBR(b.data_inicio)}–
                 {formatDateBR(b.data_fim)}).
               </li>
@@ -177,17 +188,17 @@ export function CalendarioPage() {
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         : item.status === 'Reprovada'
                           ? 'bg-red-50 text-red-700 border-red-200'
-                          : item.status === 'Pendente'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-blue-50 text-blue-800 border-blue-200';
+                          : item.status === 'Paga'
+                            ? 'bg-blue-50 text-blue-800 border-blue-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200';
                     return (
                       <Link
                         key={item.id}
                         to={`/gestao/disponibilidades/${item.sharepoint_item_id}`}
                         className={`block truncate rounded border px-1.5 py-0.5 text-[10px] font-medium hover:opacity-80 ${color}`}
-                        title={`${item.protocolo} — ${item.empresa} (${item.status})`}
+                        title={`${item.protocolo} — ${item.empresa} / ${item.regional} (${item.status})`}
                       >
-                        {item.protocolo.slice(-6)} · {item.empresa.split(' ')[0]}
+                        {item.protocolo.slice(-6)} · {item.regional}
                       </Link>
                     );
                   })}

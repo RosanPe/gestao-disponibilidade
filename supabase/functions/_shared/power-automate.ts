@@ -4,15 +4,14 @@
 export interface CreateAvailabilityPayload {
   solicitante: string;
   empresa: string;
-  contrato: string;
+  regional: string;
+  obra: string;
   dataInicio: string; // YYYY-MM-DD
   dataFim: string; // YYYY-MM-DD
   valorSolicitado: string; // ex.: "1500.00"
   justificativa: string;
   arquivos: Array<{
     nome: string;
-    contentType: string;
-    tamanho: number;
     conteudoBase64: string;
   }>;
 }

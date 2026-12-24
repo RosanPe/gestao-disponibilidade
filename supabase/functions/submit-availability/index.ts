@@ -3,6 +3,16 @@ import { createAdminClient } from "../_shared/auth.ts";
 import { recordAuditLog, recordIntegrationLog } from "../_shared/audit.ts";
 import { invokeCreateFlow, type CreateAvailabilityPayload } from "../_shared/power-automate.ts";
 
+const EMPRESAS_PERMITIDAS = new Set([
+  "(RE) ENERGISA",
+  "SOLLUZ",
+  "RENASCER",
+  "MEGASUL",
+  "B.TOBACE",
+]);
+
+const REGIONAIS_PERMITIDAS = new Set(["Oeste", "Leste", "Norte", "Sul", "Centro"]);
+
 function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
@@ -11,7 +21,7 @@ function normalizeDecimal(value: unknown): string | null {
   const str = String(value ?? "").trim().replace(",", ".");
   if (!/^\d+(\.\d{1,2})?$/.test(str)) return null;
   const num = Number(str);
-  if (!Number.isFinite(num) || num < 0) return null;
+  if (!Number.isFinite(num) || num <= 0) return null;
   return num.toFixed(2);
 }
 
@@ -34,17 +44,32 @@ Deno.serve(async (req) => {
 
     const solicitante = String(body.solicitante ?? "").trim();
     const empresa = String(body.empresa ?? "").trim();
-    const contrato = String(body.contrato ?? "").trim();
+    const regional = String(body.regional ?? "").trim();
+    const obra = String(body.obra ?? "").trim();
     const dataInicio = String(body.dataInicio ?? "").trim();
     const dataFim = String(body.dataFim ?? "").trim();
     const valorSolicitado = normalizeDecimal(body.valorSolicitado);
     const justificativa = String(body.justificativa ?? "").trim();
-    const arquivos = Array.isArray(body.arquivos) ? body.arquivos : [];
+    const rawArquivos = Array.isArray(body.arquivos) ? body.arquivos : [];
+
+    const arquivos: CreateAvailabilityPayload["arquivos"] = rawArquivos
+      .filter(
+        (item): item is { nome: string; conteudoBase64: string } =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          typeof (item as Record<string, unknown>).nome === "string" &&
+          typeof (item as Record<string, unknown>).conteudoBase64 === "string",
+      )
+      .map((item) => ({
+        nome: item.nome.trim(),
+        conteudoBase64: item.conteudoBase64,
+      }));
 
     if (
       solicitante.length < 3 ||
-      empresa.length < 2 ||
-      contrato.length < 3 ||
+      !EMPRESAS_PERMITIDAS.has(empresa) ||
+      !REGIONAIS_PERMITIDAS.has(regional) ||
+      !/^\d{4,20}$/.test(obra) ||
       !isIsoDate(dataInicio) ||
       !isIsoDate(dataFim) ||
       dataFim < dataInicio ||
@@ -57,12 +82,13 @@ Deno.serve(async (req) => {
     const payload: CreateAvailabilityPayload = {
       solicitante,
       empresa,
-      contrato,
+      regional,
+      obra,
       dataInicio,
       dataFim,
       valorSolicitado,
       justificativa,
-      arquivos: arquivos as CreateAvailabilityPayload["arquivos"],
+      arquivos,
     };
 
     const { status, data } = await invokeCreateFlow(payload);
@@ -93,7 +119,8 @@ Deno.serve(async (req) => {
         protocolo: protocolo || null,
         solicitante,
         empresa,
-        contrato,
+        regional,
+        obra,
         data_inicio: dataInicio,
         data_fim: dataFim,
         valor_solicitado: Number(valorSolicitado),
@@ -129,7 +156,7 @@ Deno.serve(async (req) => {
           status: spStatus,
           caminhoPasta,
           mensagem:
-            "Solicitação registrada no SharePoint com sucesso. A atualização no painel está em sincronização; não envie novamente.",
+            "Solicitação registrada com sucesso. A atualização no painel está em sincronização; não envie novamente.",
         },
         202,
       );
@@ -153,7 +180,7 @@ Deno.serve(async (req) => {
       entityType: "disponibilidade",
       sharepointItemId,
       protocolo,
-      metadata: { empresa, contrato, valorSolicitado },
+      metadata: { empresa, regional, obra, valorSolicitado },
     });
 
     return jsonResponse({

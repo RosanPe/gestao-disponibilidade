@@ -112,7 +112,8 @@ CREATE TABLE IF NOT EXISTS public.disponibilidades_mirror (
   protocolo TEXT UNIQUE,
   solicitante TEXT NOT NULL,
   empresa TEXT NOT NULL,
-  contrato TEXT NOT NULL,
+  regional TEXT NOT NULL,
+  obra TEXT NOT NULL,
   data_inicio DATE NOT NULL,
   data_fim DATE NOT NULL,
   valor_solicitado NUMERIC(14, 2) NOT NULL DEFAULT 0,
@@ -129,18 +130,18 @@ CREATE TABLE IF NOT EXISTS public.disponibilidades_mirror (
   deleted_at TIMESTAMPTZ,
   deleted_by UUID REFERENCES public.profiles(id),
   deletion_reason TEXT,
+  CONSTRAINT disponibilidades_empresa_chk CHECK (
+    empresa IN ('(RE) ENERGISA', 'SOLLUZ', 'RENASCER', 'MEGASUL', 'B.TOBACE')
+  ),
+  CONSTRAINT disponibilidades_regional_chk CHECK (
+    regional IN ('Oeste', 'Leste', 'Norte', 'Sul', 'Centro')
+  ),
+  CONSTRAINT disponibilidades_obra_chk CHECK (obra ~ '^[0-9]+$'),
   CONSTRAINT disponibilidades_datas_chk CHECK (data_fim >= data_inicio),
   CONSTRAINT disponibilidades_valor_chk CHECK (valor_solicitado >= 0),
   CONSTRAINT disponibilidades_valor_aprovado_chk CHECK (valor_aprovado IS NULL OR valor_aprovado >= 0),
   CONSTRAINT disponibilidades_status_chk CHECK (
-    status IN (
-      'Pendente',
-      'Em análise',
-      'Aprovada',
-      'Reprovada',
-      'Complementação solicitada',
-      'Cancelada'
-    )
+    status IN ('Pendente', 'Aprovada', 'Reprovada', 'Paga')
   ),
   CONSTRAINT disponibilidades_sync_status_chk CHECK (sync_status IN ('synced', 'pending', 'error'))
 );
@@ -148,7 +149,8 @@ CREATE TABLE IF NOT EXISTS public.disponibilidades_mirror (
 CREATE INDEX IF NOT EXISTS idx_disp_sharepoint_item_id ON public.disponibilidades_mirror (sharepoint_item_id);
 CREATE INDEX IF NOT EXISTS idx_disp_protocolo ON public.disponibilidades_mirror (protocolo);
 CREATE INDEX IF NOT EXISTS idx_disp_empresa ON public.disponibilidades_mirror (empresa);
-CREATE INDEX IF NOT EXISTS idx_disp_contrato ON public.disponibilidades_mirror (contrato);
+CREATE INDEX IF NOT EXISTS idx_disp_regional ON public.disponibilidades_mirror (regional);
+CREATE INDEX IF NOT EXISTS idx_disp_obra ON public.disponibilidades_mirror (obra);
 CREATE INDEX IF NOT EXISTS idx_disp_status ON public.disponibilidades_mirror (status);
 CREATE INDEX IF NOT EXISTS idx_disp_datas ON public.disponibilidades_mirror (data_inicio, data_fim);
 CREATE INDEX IF NOT EXISTS idx_disp_deleted_at ON public.disponibilidades_mirror (deleted_at);
@@ -238,7 +240,7 @@ CREATE TABLE IF NOT EXISTS public.validacoes (
   validated_by UUID REFERENCES public.profiles(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT validacoes_acao_chk CHECK (
-    acao IN ('Aprovar', 'Reprovar', 'Solicitar complementação', 'Iniciar análise')
+    acao IN ('Aprovar', 'Reprovar', 'Marcar como Paga', 'Retornar para Pendente')
   )
 );
 
