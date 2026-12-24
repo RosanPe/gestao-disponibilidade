@@ -1,0 +1,180 @@
+import { handleCors, jsonResponse } from "../_shared/cors.ts";
+import { createAdminClient } from "../_shared/auth.ts";
+import { recordAuditLog, recordIntegrationLog } from "../_shared/audit.ts";
+import { invokeCreateFlow, type CreateAvailabilityPayload } from "../_shared/power-automate.ts";
+
+function isIsoDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function normalizeDecimal(value: unknown): string | null {
+  const str = String(value ?? "").trim().replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(str)) return null;
+  const num = Number(str);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num.toFixed(2);
+}
+
+Deno.serve(async (req) => {
+  const cors = handleCors(req);
+  if (cors) return cors;
+  if (req.method !== "POST") return jsonResponse({ erro: "Método não permitido." }, 405);
+
+  const requestId = crypto.randomUUID();
+  const startedAt = Date.now();
+  const adminClient = createAdminClient();
+
+  try {
+    const body = (await req.json()) as Record<string, unknown>;
+
+    // Proteção básica anti-spam (honeypot)
+    if (typeof body.website === "string" && body.website.trim().length > 0) {
+      return jsonResponse({ sucesso: false, erro: "Solicitação rejeitada." }, 400);
+    }
+
+    const solicitante = String(body.solicitante ?? "").trim();
+    const empresa = String(body.empresa ?? "").trim();
+    const contrato = String(body.contrato ?? "").trim();
+    const dataInicio = String(body.dataInicio ?? "").trim();
+    const dataFim = String(body.dataFim ?? "").trim();
+    const valorSolicitado = normalizeDecimal(body.valorSolicitado);
+    const justificativa = String(body.justificativa ?? "").trim();
+    const arquivos = Array.isArray(body.arquivos) ? body.arquivos : [];
+
+    if (
+      solicitante.length < 3 ||
+      empresa.length < 2 ||
+      contrato.length < 3 ||
+      !isIsoDate(dataInicio) ||
+      !isIsoDate(dataFim) ||
+      dataFim < dataInicio ||
+      valorSolicitado === null ||
+      justificativa.length < 5
+    ) {
+      return jsonResponse({ sucesso: false, erro: "Dados obrigatórios inválidos ou incompletos." }, 400);
+    }
+
+    const payload: CreateAvailabilityPayload = {
+      solicitante,
+      empresa,
+      contrato,
+      dataInicio,
+      dataFim,
+      valorSolicitado,
+      justificativa,
+      arquivos: arquivos as CreateAvailabilityPayload["arquivos"],
+    };
+
+    const { status, data } = await invokeCreateFlow(payload);
+    const sharepointItemId = String(data.sharepointItemId ?? "").trim();
+    const protocolo = String(data.protocolo ?? (sharepointItemId ? `DISP-${sharepointItemId}` : "")).trim();
+    const caminhoPasta = String(
+      data.caminhoPasta ?? (sharepointItemId ? `/Documentos/Disponibilidade/${sharepointItemId}` : ""),
+    ).trim();
+    const spStatus = String(data.status ?? "Pendente").trim() || "Pendente";
+
+    if (!data.sucesso && !sharepointItemId) {
+      await recordIntegrationLog(adminClient, {
+        flowName: "PA_DISPONIBILIDADE_REGISTRAR",
+        operation: "create",
+        requestId,
+        httpStatus: status,
+        success: false,
+        errorMessage: "Fluxo 01 não retornou confirmação nem sharepointItemId.",
+        durationMs: Date.now() - startedAt,
+      });
+      return jsonResponse({ sucesso: false, erro: "Não foi possível confirmar a gravação no SharePoint." }, 502);
+    }
+
+    // Espelhamento somente após confirmação no SharePoint (UPSERT sem arquivos/Base64)
+    const { error: mirrorError } = await adminClient.from("disponibilidades_mirror").upsert(
+      {
+        sharepoint_item_id: sharepointItemId,
+        protocolo: protocolo || null,
+        solicitante,
+        empresa,
+        contrato,
+        data_inicio: dataInicio,
+        data_fim: dataFim,
+        valor_solicitado: Number(valorSolicitado),
+        justificativa,
+        status: spStatus,
+        caminho_pasta: caminhoPasta,
+        source_created_at: data.dataCriacao ?? new Date().toISOString(),
+        sync_status: "synced",
+        sync_error: null,
+      },
+      { onConflict: "sharepoint_item_id" },
+    );
+
+    if (mirrorError) {
+      await recordIntegrationLog(adminClient, {
+        flowName: "PA_DISPONIBILIDADE_REGISTRAR",
+        operation: "mirror_upsert",
+        requestId,
+        sharepointItemId,
+        httpStatus: status,
+        success: false,
+        errorMessage: mirrorError.message,
+        durationMs: Date.now() - startedAt,
+      });
+
+      // NÃO induzir o usuário a reenviar: SharePoint já gravou o item oficial.
+      return jsonResponse(
+        {
+          sucesso: true,
+          espelhoPendente: true,
+          sharepointItemId,
+          protocolo,
+          status: spStatus,
+          caminhoPasta,
+          mensagem:
+            "Solicitação registrada no SharePoint com sucesso. A atualização no painel está em sincronização; não envie novamente.",
+        },
+        202,
+      );
+    }
+
+    await recordIntegrationLog(adminClient, {
+      flowName: "PA_DISPONIBILIDADE_REGISTRAR",
+      operation: "create",
+      requestId,
+      sharepointItemId,
+      httpStatus: status,
+      success: true,
+      durationMs: Date.now() - startedAt,
+      metadata: { protocolo, caminhoPasta, quantidadeArquivos: arquivos.length },
+    });
+
+    await recordAuditLog(adminClient, {
+      actorEmail: "portal-publico",
+      actorRole: "PUBLICO",
+      action: "CREATE_AVAILABILITY",
+      entityType: "disponibilidade",
+      sharepointItemId,
+      protocolo,
+      metadata: { empresa, contrato, valorSolicitado },
+    });
+
+    return jsonResponse({
+      sucesso: true,
+      espelhoPendente: false,
+      sharepointItemId,
+      protocolo,
+      status: spStatus,
+      caminhoPasta,
+      dataCriacao: data.dataCriacao ?? new Date().toISOString(),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Erro interno ao enviar disponibilidade.";
+    await recordIntegrationLog(adminClient, {
+      flowName: "PA_DISPONIBILIDADE_REGISTRAR",
+      operation: "create",
+      requestId,
+      success: false,
+      errorMessage: message,
+      durationMs: Date.now() - startedAt,
+    });
+    return jsonResponse({ sucesso: false, erro: message }, 500);
+  }
+});

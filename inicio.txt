@@ -1,0 +1,738 @@
+
+# PROJETO — PLATAFORMA DE GESTÃO DE DISPONIBILIDADES
+
+1. Escopo definitivo dos três fluxos
+Fluxo 01 — Cadastro
+Já validado
+
+Registrar disponibilidade
+
+Formulário → Supabase Edge Function → Power Automate → SharePoint
+
+- Grava os dados na lista do SharePoint.
+- Cria a pasta da disponibilidade.
+- Armazena os documentos.
+- Retorna o ID do registro, protocolo e caminho da pasta.
+- Registra os metadados no Supabase, sem arquivos.
+
+  Fluxo 02 — Consulta de documentos
+  Consultar pasta da disponibilidade
+
+  Gestão → Edge Function → Power Automate → SharePoint
+- Localiza a pasta pelo ID ou caminho.
+- Retorna a relação dos arquivos.
+- Permite solicitar um arquivo específico.
+- Disponibiliza PDFs e imagens para visualização.
+- Não grava os arquivos no Supabase.
+
+  Fluxo 03 — Exclusão
+  Excluir disponibilidade
+
+  Gestão → Edge Function → Power Automate → SharePoint
+- Recebe o identificador do registro.
+- Localiza e exclui a pasta e seus documentos.
+- Exclui o item correspondente da lista SharePoint.
+- Atualiza o espelho no Supabase.
+- Preserva o histórico da exclusão na auditoria.
+
+2. Como ficará o banco espelho
+A tabela principal será disponibilidades_mirror.
+Campo	Origem
+id	Supabase
+sharepoint_item_id	SharePoint
+protocolo	SharePoint/Power Automate
+solicitante	Formulário
+empresa	Formulário
+contrato	Formulário
+data_inicio	Formulário
+data_fim	Formulário
+valor_solicitado	Formulário
+justificativa	Formulário
+status	SharePoint
+caminho_pasta	SharePoint
+created_at	Sistema
+updated_at	Sistema
+deleted_at	Sistema
+Não armazenaremos:
+- PDFs.
+- Imagens.
+- Documentos binários.
+- Arquivos em Base64.
+- Cópias dos comprovantes.
+O caminho da pasta será suficiente para localizar os documentos no momento da consulta.
+
+O painel poderá trabalhar com milhares de registros textuais sem consumir o armazenamento que seria necessário para duplicar os documentos. Naturalmente, os registros, índices e logs ainda consomem espaço e deverão ser monitorados.
+3. Como será a visualização dos documentos
+dribbble.com
+
+
+O processo será:
+1. Gestor abre uma disponibilidade.
+2. O sistema consulta os metadados no Supabase.
+3. Recupera o caminho da pasta.
+4. Chama o segundo fluxo do Power Automate.
+5. O SharePoint retorna os arquivos daquela pasta.
+6. O gestor seleciona um documento.
+7. O sistema solicita o conteúdo para visualização.
+Para o protótipo, recomendo que o fluxo 02 tenha duas operações:
+
+listar_arquivos: retorna nome, tipo, tamanho e identificador de cada documento.
+
+obter_arquivo: retorna o conteúdo do documento solicitado para visualização.
+
+Para PDFs e imagens pequenos, podemos utilizar conteúdo Base64 temporário na resposta. Para arquivos maiores, é melhor disponibilizar abertura autenticada no SharePoint, evitando transportar documentos grandes dentro das respostas HTTP.
+
+Importante: Base64 nunca deverá ser salvo nas tabelas ou nos logs do Supabase.
+4. Uma proteção importante para a exclusão
+Eu implementaria a opção de excluir na gestão, mas com algumas regras.
+- Apenas ADMIN e GESTOR podem excluir.
+- Exigir confirmação e justificativa.
+- Verificar se a disponibilidade está vinculada a algum lote.
+- Bloquear exclusão física de registros com pagamentos ou movimentações financeiras relevantes.
+- Preservar o registro de auditoria.
+Quando a exclusão for permitida, o Power Automate apagará os documentos e o item do SharePoint. O Supabase marcará o registro como excluído, usando deleted_at, em vez de apagar imediatamente toda a referência histórica.
+
+Isso evita perder a rastreabilidade.
+5. Prompt completo para iniciar o protótipo
+Preparei o prompt para que o Antigravity ou Codex comece pela fundação e pelo primeiro protótipo funcional, sem tentar construir tudo de uma vez.
+
+Ele já contempla os três fluxos, o espelhamento, a gestão e a visualização dos documentos.
+PROJECT BRIEF — PLATAFORMA DE GESTÃO DE DISPONIBILIDADES
+1. CONTEXTO DO PROJETO
+Desenvolver uma aplicação web corporativa para gerenciamento de disponibilidades, validações, documentos, lotes financeiros, obras e pagamentos.
+
+O sistema terá dois ambientes:
+
+Portal público: utilizado por terceiros para cadastrar disponibilidades e enviar documentos.
+
+Portal administrativo: utilizado pelos colaboradores autorizados para consultar, validar, aprovar, reprovar, excluir registros e administrar os processos financeiros.
+
+A aplicação utilizará uma arquitetura híbrida com GitHub Pages, Supabase, SharePoint e Power Automate.
+
+O projeto já possui um fluxo de cadastro de disponibilidades validado no Power Automate. Esse fluxo deverá ser aproveitado, preservando sua lógica de gravação.
+2. ARQUITETURA TECNOLÓGICA
+Frontend
+- React
+- Vite
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+- React Router com HashRouter
+- Recharts
+- React Hook Form
+- Zod
+- Lucide React
+Hospedagem: GitHub Pages.
+
+O frontend deverá ser estático e compatível com a publicação pelo GitHub Actions.
+Backend
+Utilizar Supabase.
+
+Recursos:
+- Supabase Auth.
+- PostgreSQL.
+- Supabase Edge Functions.
+- Row Level Security (RLS).
+Não utilizar Cloudflare Workers nem Azure Functions.
+Armazenamento oficial
+SharePoint continuará sendo a fonte oficial de armazenamento das disponibilidades e documentos.
+
+O sistema deverá utilizar Power Automate para realizar as operações no SharePoint.
+Regra arquitetural principal
+O Supabase será um banco espelho e complementar.
+
+Os registros das disponibilidades serão replicados no Supabase somente como metadados e informações textuais.
+
+Os documentos permanecerão exclusivamente no SharePoint.
+
+Não utilizar Supabase Storage para armazenar documentos neste projeto inicial.
+3. IDENTIDADE VISUAL
+Desenvolver uma interface profissional, moderna, limpa e adequada para utilização corporativa.
+
+Características:
+- Tema predominantemente claro.
+- Azul como cor principal.
+- Cinza e branco como cores secundárias.
+- Verde para operações positivas.
+- Vermelho para erros e exclusões.
+- Amarelo para alertas.
+- Layout responsivo.
+- Sidebar administrativa.
+- Cards com bordas discretas.
+- Tabelas profissionais.
+- Filtros e paginação.
+- Gráficos objetivos.
+- Ícones Lucide.
+Evitar gradientes exagerados, sombras pesadas e elementos desnecessários.
+
+O resultado deverá parecer um sistema SaaS corporativo profissional.
+4. ESTRUTURA DE NAVEGAÇÃO
+Portal público
+/solicitar
+
+Formulário de cadastro de disponibilidades.
+
+/confirmacao
+
+Confirmação do envio e exibição do protocolo.
+Portal administrativo
+/gestao
+
+Dashboard.
+
+/gestao/disponibilidades
+
+Listagem dos registros.
+
+/gestao/disponibilidades/:id
+
+Detalhamento da disponibilidade e documentos.
+
+/gestao/calendario
+
+Calendário.
+
+/gestao/lotes
+
+Gestão de lotes.
+
+/gestao/pagamentos
+
+Pagamentos.
+
+/gestao/obras
+
+Cadastro de obras.
+
+/gestao/auditoria
+
+Histórico de operações.
+
+/gestao/configuracoes
+
+Configurações e usuários.
+5. AUTENTICAÇÃO
+Utilizar Supabase Auth com autenticação por e-mail OTP.
+
+Regras:
+- Não disponibilizar cadastro público irrestrito.
+- Permitir somente usuários previamente autorizados.
+- Verificar o domínio corporativo @energisa.com.br como requisito adicional.
+- Utilizar lista de usuários autorizados.
+- Utilizar shouldCreateUser: false.
+- Implementar sessão segura.
+- Implementar controle de acesso por perfil.
+Perfis:
+- ADMIN
+- GESTOR
+- ANALISTA
+- FINANCEIRO
+- CONSULTA
+Criar tabela profiles e estrutura para permissões.
+
+Todas as operações administrativas deverão ser validadas pelo backend.
+
+Não confiar exclusivamente na proteção visual das rotas.
+
+Preparar possibilidade futura de integração com Microsoft Entra ID.
+
+A configuração do envio de OTP deverá prever SMTP próprio para produção.
+6. BANCO DE DADOS SUPABASE
+Tabela principal: disponibilidades_mirror
+Essa tabela armazenará somente os registros espelhados do SharePoint.
+
+Campos sugeridos:
+- id: UUID.
+- sharepoint_item_id: TEXT.
+- protocolo: TEXT.
+- solicitante: TEXT.
+- empresa: TEXT.
+- contrato: TEXT.
+- data_inicio: DATE.
+- data_fim: DATE.
+- valor_solicitado: NUMERIC.
+- justificativa: TEXT.
+- status: TEXT.
+- caminho_pasta: TEXT.
+- source_created_at: TIMESTAMPTZ.
+- source_updated_at: TIMESTAMPTZ.
+- created_at: TIMESTAMPTZ.
+- updated_at: TIMESTAMPTZ.
+- sync_status: TEXT.
+- sync_error: TEXT.
+- deleted_at: TIMESTAMPTZ.
+- deleted_by: UUID.
+- deletion_reason: TEXT.
+Criar índices para:
+- sharepoint_item_id.
+- protocolo.
+- empresa.
+- contrato.
+- status.
+- datas.
+- deleted_at.
+Criar constraint UNIQUE para o identificador do item no SharePoint e, quando disponível, para o protocolo.
+
+Não armazenar arquivos, imagens ou Base64.
+Tabelas complementares
+Criar:
+- profiles.
+- user_roles.
+- obras.
+- lotes.
+- lote_itens.
+- rateios.
+- pagamentos.
+- validacoes.
+- audit_logs.
+- integration_logs.
+- system_settings.
+Relacionar lotes e itens com o identificador original do SharePoint.
+
+O Supabase deverá armazenar os controles operacionais e financeiros complementares.
+
+Não criar uma segunda fonte oficial para os registros originais de disponibilidades.
+Auditoria
+Toda operação importante deverá gerar um registro de auditoria.
+
+Preservar o histórico inclusive após exclusões.
+7. OS TRÊS FLUXOS DO POWER AUTOMATE
+A arquitetura deverá trabalhar com exatamente três fluxos principais de integração.
+FLUXO 01 — REGISTRAR DISPONIBILIDADE
+Nome sugerido:
+
+PA_DISPONIBILIDADE_REGISTRAR
+
+Este fluxo já existe e sua gravação foi validada.
+
+O payload atual deverá permanecer compatível:
+
+{
+"solicitante": "João da Silva",
+"empresa": "Empresa Teste - Energisa",
+"contrato": "CT-2026-TESTE-001",
+"dataInicio": "2026-12-23",
+"dataFim": "2026-12-31",
+"valorSolicitado": "1500.00",
+"justificativa": "Teste completo",
+"arquivos": []
+}
+
+O fluxo já realiza:
+- Recebimento da solicitação.
+- Criação do registro no SharePoint.
+- Criação da pasta.
+- Armazenamento dos documentos.
+- Registro do status inicial Pendente.
+Preservar o funcionamento atual.
+
+Após a gravação, o fluxo deverá retornar uma resposta JSON contendo:
+- sucesso.
+- sharepointItemId.
+- protocolo.
+- status.
+- caminhoPasta.
+- dataCriacao.
+A Edge Function submit-availability será responsável por:
+1. Receber os dados do frontend.
+2. Validar os campos.
+3. Encaminhar a solicitação ao Power Automate.
+4. Receber o resultado.
+5. Inserir ou atualizar o registro na tabela disponibilidades_mirror.
+6. Registrar a integração.
+7. Retornar o protocolo ao frontend.
+Utilizar UPSERT para impedir duplicidade.
+
+O espelhamento só deverá ser realizado após confirmação da gravação no SharePoint.
+
+Caso o SharePoint grave corretamente e o espelhamento falhe, registrar a inconsistência e permitir sincronização posterior, sem induzir o terceiro a enviar novamente a mesma solicitação.
+FLUXO 02 — CONSULTAR DOCUMENTOS
+Nome sugerido:
+
+PA_DISPONIBILIDADE_ARQUIVOS
+
+Este fluxo será utilizado durante a validação administrativa.
+
+Receber:
+- sharepointItemId.
+- caminhoPasta.
+- acao.
+- identificador do documento, quando aplicável.
+Deverá possuir duas operações:
+
+OPERAÇÃO 1 — listar_arquivos
+
+Localizar a pasta da disponibilidade.
+
+Retornar:
+- fileId.
+- fileName.
+- contentType.
+- fileSize.
+- fileExtension.
+- caminhoArquivo.
+OPERAÇÃO 2 — obter_arquivo
+
+Receber o identificador de um documento.
+
+Retornar o conteúdo necessário para visualização.
+
+Priorizar respostas que permitam visualizar PDFs e imagens.
+
+Para arquivos pequenos, poderá retornar conteúdo Base64 temporário.
+
+Para arquivos grandes, utilizar mecanismo de acesso autenticado ao SharePoint, evitando transportar conteúdo excessivo pela resposta HTTP.
+
+O frontend deverá permitir:
+- Visualização de PDFs.
+- Visualização de imagens.
+- Download de documentos.
+- Indicador de carregamento.
+- Tratamento de erro.
+- Lista de documentos disponíveis.
+Não armazenar arquivos nem Base64 no Supabase.
+
+A consulta aos documentos deverá acontecer somente quando o usuário abrir a disponibilidade ou solicitar um documento.
+
+Não buscar documentos de todas as solicitações ao carregar o dashboard.
+FLUXO 03 — EXCLUIR DISPONIBILIDADE
+Nome sugerido:
+
+PA_DISPONIBILIDADE_EXCLUIR
+
+Receber:
+- sharepointItemId.
+- caminhoPasta.
+- justificativa.
+- requestId.
+Executar:
+1. Localizar a pasta.
+2. Excluir documentos da pasta.
+3. Excluir a pasta.
+4. Excluir o item da lista SharePoint.
+5. Retornar confirmação da operação.
+A operação deverá ser idempotente.
+
+Se o registro já tiver sido removido, tratar a situação adequadamente.
+
+A exclusão será acionada exclusivamente pelo backend.
+
+Após sucesso, a Edge Function deverá:
+- Marcar o registro espelhado como excluído.
+- Registrar data e usuário responsável.
+- Registrar justificativa.
+- Preservar o histórico de auditoria.
+Não apagar os registros históricos de auditoria.
+
+Bloquear exclusão física quando a disponibilidade estiver vinculada a lotes ou pagamentos que precisem ser preservados. Nesses casos, oferecer cancelamento ou arquivamento em vez de exclusão.
+8. SEGURANÇA DAS INTEGRAÇÕES
+Criar secrets nas Supabase Edge Functions:
+
+POWER_AUTOMATE_CREATE_URL
+POWER_AUTOMATE_FILES_URL
+POWER_AUTOMATE_DELETE_URL
+
+Nunca incluir essas URLs:
+- No frontend.
+- Em variáveis VITE_.
+- No GitHub.
+- No código JavaScript enviado ao navegador.
+Utilizar secrets do ambiente Supabase.
+
+Nunca expor service_role.
+
+Configurar RLS nas tabelas.
+
+Proteger os endpoints administrativos.
+
+O endpoint de cadastro público deverá possuir validação, limites de requisições e proteção contra spam.
+
+Validar permissões em todas as operações.
+9. FLUXO DE CONSULTA DO DASHBOARD
+O dashboard não deverá consultar diretamente o SharePoint a cada abertura de tela.
+
+Utilizar disponibilidades_mirror para:
+- Listagens.
+- Pesquisa.
+- Filtros.
+- Paginação.
+- Gráficos.
+- Indicadores.
+- Calendário.
+Quando uma disponibilidade for aberta:
+1. Consultar metadados no Supabase.
+2. Obter caminho da pasta.
+3. Acionar o Fluxo 02.
+4. Apresentar os documentos.
+Dessa forma, o Supabase funciona como banco de consulta rápida e o SharePoint continua responsável pelos documentos.
+10. MÓDULO DE DISPONIBILIDADES
+Criar tabela profissional com:
+- Protocolo.
+- Solicitante.
+- Empresa.
+- Contrato.
+- Data inicial.
+- Data final.
+- Valor solicitado.
+- Status.
+- Data do envio.
+Implementar filtros por:
+- Empresa.
+- Contrato.
+- Período.
+- Status.
+- Solicitante.
+Implementar paginação e busca.
+
+Criar página detalhada com abas:
+- Dados gerais.
+- Documentos.
+- Validação.
+- Histórico.
+Criar ações:
+- Aprovar.
+- Reprovar.
+- Solicitar complementação.
+- Excluir.
+Ações devem respeitar permissões e registrar auditoria.
+
+Para alterações de status no SharePoint, documentar e implementar a extensão compatível do Fluxo 01, com uma operação de atualização, sem quebrar a operação atual de cadastro.
+11. CALENDÁRIO
+Criar calendário mensal com disponibilidades.
+
+Permitir filtros por empresa, contrato e status.
+
+Utilizar os registros da tabela disponibilidades_mirror.
+
+Identificar sobreposições de períodos.
+12. MÓDULOS FINANCEIROS
+Criar estrutura para:
+- Lotes.
+- Itens de lote.
+- Rateios.
+- Obras.
+- Pagamentos.
+Manter separados:
+- Valor solicitado.
+- Valor aprovado.
+- Valor incluído em lote.
+- Valor pago.
+- Saldo pendente.
+Impedir duplicidade de pagamentos.
+
+Criar relações com sharepoint_item_id.
+
+A aprovação não deverá significar pagamento realizado.
+13. DASHBOARD
+Criar indicadores:
+- Total de disponibilidades.
+- Pendentes.
+- Em análise.
+- Aprovadas.
+- Reprovadas.
+- Valor solicitado.
+- Valor aprovado.
+- Valor em lotes.
+- Valor pago.
+- Saldo pendente.
+Criar gráficos por:
+- Mês.
+- Empresa.
+- Contrato.
+- Obra.
+- Status.
+Criar filtros globais.
+
+Utilizar dados reais quando as integrações estiverem configuradas.
+14. ORGANIZAÇÃO DO PROJETO
+Criar estrutura modular.
+
+frontend/
+src/
+components/
+layouts/
+pages/
+features/
+disponibilidades/
+documentos/
+dashboard/
+calendario/
+lotes/
+pagamentos/
+obras/
+auditoria/
+services/
+hooks/
+auth/
+schemas/
+types/
+
+supabase/
+functions/
+submit-availability/
+list-availability/
+get-availability-files/
+get-file-content/
+delete-availability/
+update-availability/
+get-dashboard/
+manage-users/
+
+migrations/
+
+docs/
+PRD.md
+ARCHITECTURE.md
+DATA_MODEL.md
+SECURITY.md
+INTEGRATIONS.md
+ROADMAP.md
+DEPLOYMENT.md
+
+Criar também:
+- README.md
+- AGENTS.md
+- .env.example
+- .gitignore
+15. PROTÓTIPO INICIAL
+A primeira entrega não deverá ser a plataforma completa.
+
+O objetivo é construir um protótipo visual e funcional da estrutura principal.
+
+Implementar inicialmente:
+1. Layout público.
+2. Formulário de disponibilidades.
+3. Confirmação de envio.
+4. Login administrativo Supabase.
+5. Dashboard.
+6. Listagem de disponibilidades.
+7. Tela de detalhes.
+8. Estrutura de visualização de documentos.
+9. Ação de exclusão com confirmação.
+10. Estrutura inicial de lotes e pagamentos.
+Criar adaptadores de integração para Power Automate.
+
+Quando as credenciais e configurações não estiverem disponíveis, utilizar dados demonstrativos claramente identificados como DEMONSTRAÇÃO.
+
+Não simular que uma gravação real ocorreu.
+
+Preparar os endpoints e os contratos de integração para posterior configuração dos três fluxos.
+16. CONFIGURAÇÃO DE AMBIENTE
+Frontend:
+
+VITE_SUPABASE_URL
+VITE_SUPABASE_ANON_KEY
+VITE_BASE_PATH
+
+Backend:
+
+POWER_AUTOMATE_CREATE_URL
+POWER_AUTOMATE_FILES_URL
+POWER_AUTOMATE_DELETE_URL
+
+Segredos somente no ambiente protegido do Supabase.
+
+Não utilizar valores reais no arquivo .env.example.
+17. DEPLOYMENT
+Criar GitHub Actions para:
+- Instalação.
+- Lint.
+- Testes.
+- Build.
+- Deploy no GitHub Pages.
+Configurar corretamente o base path.
+
+Utilizar HashRouter.
+
+Garantir que a navegação funcione em produção.
+18. REGRAS DE DESENVOLVIMENTO
+- Inspecionar o repositório antes de alterar arquivos.
+- Não sobrescrever código existente sem analisar.
+- Não expor credenciais.
+- Não armazenar documentos no Supabase.
+- Não duplicar a fonte oficial de dados.
+- Não recriar o fluxo de cadastro já validado.
+- Não chamar Power Automate diretamente do frontend.
+- Não implementar operações financeiras sem validação.
+- Não permitir exclusões sem autorização.
+- Não apagar auditoria.
+- Utilizar TypeScript corretamente.
+- Criar testes.
+- Documentar decisões.
+- Desenvolver incrementalmente.
+19. PRIMEIRA TAREFA DO AGENTE
+Começar pela fase de prototipação.
+
+Executar nesta ordem:
+1. Analisar o repositório.
+2. Criar a documentação inicial.
+3. Configurar React, Vite e TypeScript.
+4. Configurar identidade visual.
+5. Criar layout público.
+6. Criar layout administrativo.
+7. Criar formulário.
+8. Criar dashboard.
+9. Criar listagem de disponibilidades.
+10. Criar tela de detalhes com visualizador de documentos preparado.
+11. Criar estrutura das tabelas Supabase.
+12. Preparar os adaptadores dos três fluxos Power Automate.
+13. Configurar publicação no GitHub Pages.
+Não implementar os módulos financeiros completos nesta primeira entrega.
+
+Ao concluir, apresentar:
+- Estrutura criada.
+- Telas implementadas.
+- Dependências instaladas.
+- Configurações necessárias.
+- Pendências de integração.
+- Instruções para executar localmente.
+- Próxima etapa recomendada.
+OBJETIVO FINAL:
+
+Construir uma plataforma corporativa em que:
+
+O GitHub Pages hospeda a interface.
+
+O Supabase mantém os registros espelhados, autenticação e controles administrativos.
+
+O SharePoint mantém as disponibilidades e documentos originais.
+
+O Power Automate executa as operações de criação, leitura dos arquivos e exclusão.
+
+A aplicação deverá ser modular, segura, econômica e preparada para evoluir.
+
+
+
+
+6. Como começar na prática
+Eu seguiria esta ordem para evitar que a IA tente resolver tudo de uma vez:
+Primeira entrega — Protótipo
+1. Interface pública
+
+   Formulário de cadastro e confirmação.
+2. Interface administrativa
+
+   Login, sidebar, dashboard e tabelas.
+3. Banco espelho
+
+   Tabela de disponibilidades e relacionamentos.
+4. Detalhamento
+
+   Página da disponibilidade com espaço para documentos e histórico.
+5. Integrações preparadas
+
+   Adaptadores dos três fluxos, sem expor credenciais.
+6. Deploy
+
+   Primeira versão no GitHub Pages.
+
+Minha recomendação adicional: não faça o dashboard consultar o Power Automate toda vez que abrir. Consulte a tabela espelhada no Supabase e utilize o segundo fluxo somente quando alguém entrar nos detalhes de uma disponibilidade e precisar visualizar seus documentos.
+
+Isso reduz chamadas, melhora a velocidade e economiza recursos dos serviços.
+
+E antes de colocar em funcionamento, regenere a chave sig do endereço antigo do Power Automate, pois ela já foi compartilhada nesta conversa.
+
+Com esse escopo você já consegue iniciar o desenvolvimento de um protótipo consistente, preservando o que funciona hoje e deixando a estrutura preparada para receber os módulos financeiros posteriormente.
+
+gestao-disponibilidades/
+├──

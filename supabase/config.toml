@@ -1,0 +1,48 @@
+project_id = "gestao-disponibilidades"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["https://rosanpe.github.io/gestao-disponibilidade/"]
+jwt_expiry = 3600
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+double_confirm_changes = true
+enable_confirmations = true
+
+[functions.submit-availability]
+verify_jwt = false
+
+[functions.list-availability]
+verify_jwt = true
+
+[functions.get-availability-files]
+verify_jwt = true
+
+[functions.get-file-content]
+verify_jwt = true
+
+[functions.delete-availability]
+verify_jwt = true
+
+[functions.update-availability]
+verify_jwt = true
+
+[functions.get-dashboard]
+verify_jwt = true
+
+[functions.manage-users]
+verify_jwt = true
