@@ -177,8 +177,33 @@ export async function submitAvailability(
     body: payload,
   });
 
-  if (error || !data) {
-    throw new Error(error?.message ?? 'Falha ao enviar disponibilidade para o servidor.');
+  if (error) {
+    // Tenta extrair mensagem JSON real retornada pela Edge Function
+    const errorWithContext = error as { message?: string; context?: Response };
+    if (errorWithContext.context && typeof errorWithContext.context.json === 'function') {
+      try {
+        const body = (await errorWithContext.context.json()) as { erro?: string; message?: string };
+        if (body.erro || body.message) {
+          throw new Error(body.erro ?? body.message);
+        }
+      } catch (inner) {
+        if (inner instanceof Error && inner.message !== error.message) {
+          throw inner;
+        }
+      }
+    }
+
+    const msg = error.message ?? 'Falha ao enviar disponibilidade para o servidor.';
+    if (msg.includes('Failed to send a request to the Edge Function')) {
+      throw new Error(
+        'A Edge Function "submit-availability" ainda não está acessível no Supabase. Publique a função no painel do Supabase (Edge Functions) com "Enforce JWT Verification" desativado e confira se o secret POWER_AUTOMATE_CREATE_URL está definido.',
+      );
+    }
+    throw new Error(msg);
+  }
+
+  if (!data) {
+    throw new Error('Falha ao enviar disponibilidade para o servidor.');
   }
   return { ...data, isDemo: false };
 }

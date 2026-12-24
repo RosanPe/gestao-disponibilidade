@@ -20,9 +20,10 @@ flowchart LR
 - **Documentos sob demanda:** O Fluxo 02 (`PA_DISPONIBILIDADE_ARQUIVOS`) só é acionado quando o usuário abre os detalhes de uma disponibilidade e acessa a aba de documentos.
 
 ## 3. Autenticação e Evolução
-- **Atual:** Supabase Auth por e-mail OTP com `shouldCreateUser: false`, exigindo domínio `@energisa.com.br` e registro prévio em `authorized_users` / `profiles`.
-- **SMTP próprio:** Previsto nas configurações de Auth do Supabase para produção.
-- **Futuro (Microsoft Entra ID):** A tabela `profiles` já inclui coluna `entra_oid` para vincular contas corporativas sem refatorar RLS ou auditoria.
+- **Atual:** Supabase Auth por e-mail OTP / Magic Link (fluxo PKCE compatível com `HashRouter`) e botão **Entrar com Microsoft / Outlook** (`provider: 'azure'`), sem cadastro manual prévio, protegido por trigger PostgreSQL (`202612240002_corporate_auto_auth.sql`) que aceita somente `@energisa.com.br`.
+- **Perfis automáticos:** e-mails presentes em `authorized_users` recebem seu papel configurado (`ADMIN`, `GESTOR`, `ANALISTA`, `FINANCEIRO`); novos colaboradores `@energisa.com.br` iniciam com `CONSULTA`.
+- **SMTP próprio:** Recomendado nas configurações de Auth do Supabase para produção (entrega confiável no Outlook corporativo).
+- **Microsoft Entra ID:** A tabela `profiles` já inclui coluna `entra_oid` para vincular contas corporativas diretamente.
 
 ## 4. Separação de Ambientes
 - **Sem variáveis Supabase (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`):** Frontend opera em modo **DEMONSTRAÇÃO**, exibindo banner permanente e usando dados locais em memória.

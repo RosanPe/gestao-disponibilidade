@@ -15,7 +15,7 @@ Este repositório implementa a **Plataforma de Gestão de Disponibilidades**. To
 1. **Nunca** commitar URLs do Power Automate, tokens `sig=`, `service_role` ou arquivos `.env` reais no repositório, documentação, testes ou memória externa.
 2. **Nunca** expor `POWER_AUTOMATE_*_URL` em variáveis `VITE_*` ou chamar Power Automate diretamente do frontend.
 3. **Nunca** armazenar PDFs, imagens, binários ou Base64 no Supabase (incluindo colunas, `audit_logs`, `integration_logs` e Storage neste escopo inicial).
-4. **Auth corporativa:** Supabase Auth por e-mail OTP restrito ao domínio `@energisa.com.br`, `shouldCreateUser: false` e lista de usuários autorizados. Perfis: `ADMIN`, `GESTOR`, `ANALISTA`, `FINANCEIRO`, `CONSULTA`.
+4. **Auth corporativa:** Supabase Auth por e-mail OTP / Magic Link e opção Microsoft (Azure OAuth) restrita exclusivamente ao domínio `@energisa.com.br` com bloqueio no trigger PostgreSQL (`handle_new_corporate_user`) e auto-provisionamento de perfil/papel (`CONSULTA` padrão ou papel definido em `authorized_users`). Perfis: `ADMIN`, `GESTOR`, `ANALISTA`, `FINANCEIRO`, `CONSULTA`.
 5. **Exclusão protegida:** Apenas `ADMIN` e `GESTOR`, mediante confirmação e justificativa. Bloquear exclusão física se houver vínculo com lotes ou pagamentos protegidos. Usar soft-delete (`deleted_at`) no espelho e **nunca** apagar `audit_logs`.
 6. **Modo demonstração transparente:** Quando não houver variáveis Supabase configuradas, exibir banner explícito de **DEMONSTRAÇÃO** e nunca simular que uma gravação real ocorreu.
 

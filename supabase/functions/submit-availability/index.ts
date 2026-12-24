@@ -1,7 +1,14 @@
-import { handleCors, jsonResponse } from "../_shared/cors.ts";
-import { createAdminClient } from "../_shared/auth.ts";
-import { recordAuditLog, recordIntegrationLog } from "../_shared/audit.ts";
-import { invokeCreateFlow, type CreateAvailabilityPayload } from "../_shared/power-automate.ts";
+// Edge Function autocontida (sem imports relativos ../_shared/) para facilitar
+// tanto o deploy via Supabase CLI quanto a colagem direta no Editor web.
+// Secret obrigatório: POWER_AUTOMATE_CREATE_URL (nunca expor no frontend).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const corsHeaders: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+};
 
 const EMPRESAS_PERMITIDAS = new Set([
   "(RE) ENERGISA",
@@ -12,6 +19,45 @@ const EMPRESAS_PERMITIDAS = new Set([
 ]);
 
 const REGIONAIS_PERMITIDAS = new Set(["Oeste", "Leste", "Norte", "Sul", "Centro"]);
+const STATUS_PERMITIDOS = new Set(["Pendente", "Aprovada", "Reprovada", "Paga"]);
+
+const FORBIDDEN_LOG_KEYS = new Set([
+  "contentbase64",
+  "conteudobase64",
+  "base64",
+  "arquivos",
+  "filecontent",
+  "authorization",
+  "sig",
+  "apikey",
+  "password",
+]);
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function sanitizeForLog(input: unknown): Record<string, unknown> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return {};
+  }
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+    if (FORBIDDEN_LOG_KEYS.has(key.toLowerCase())) {
+      result[key] = "[REDACTED]";
+    } else if (typeof value === "string" && value.length > 500) {
+      result[key] = `${value.slice(0, 200)}… [truncated]`;
+    } else if (value && typeof value === "object" && !Array.isArray(value)) {
+      result[key] = sanitizeForLog(value);
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
+}
 
 function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -25,14 +71,99 @@ function normalizeDecimal(value: unknown): string | null {
   return num.toFixed(2);
 }
 
+interface CreateAvailabilityPayload {
+  solicitante: string;
+  empresa: string;
+  regional: string;
+  obra: string;
+  dataInicio: string;
+  dataFim: string;
+  valorSolicitado: string;
+  justificativa: string;
+  arquivos: Array<{ nome: string; conteudoBase64: string }>;
+}
+
+async function invokeCreateFlow(payload: CreateAvailabilityPayload, timeoutMs = 25000) {
+  const endpoint = Deno.env.get("POWER_AUTOMATE_CREATE_URL");
+  if (!endpoint) {
+    throw new Error("Secret POWER_AUTOMATE_CREATE_URL não configurado no ambiente Supabase.");
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    const rawText = await response.text();
+    let parsed: Record<string, unknown> = {};
+    if (rawText) {
+      try {
+        parsed = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        parsed = { raw: rawText.slice(0, 300) };
+      }
+    }
+
+    if (!response.ok) {
+      throw new Error(`Power Automate retornou HTTP ${response.status}`);
+    }
+
+    return { status: response.status, data: parsed };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 Deno.serve(async (req) => {
-  const cors = handleCors(req);
-  if (cors) return cors;
-  if (req.method !== "POST") return jsonResponse({ erro: "Método não permitido." }, 405);
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ erro: "Método não permitido." }, 405);
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceKey) {
+    return jsonResponse({ sucesso: false, erro: "Configuração interna do Supabase ausente." }, 500);
+  }
+
+  const adminClient = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   const requestId = crypto.randomUUID();
   const startedAt = Date.now();
-  const adminClient = createAdminClient();
+
+  const logIntegration = async (entry: {
+    operation: string;
+    sharepointItemId?: string | null;
+    httpStatus?: number | null;
+    success: boolean;
+    errorMessage?: string | null;
+    metadata?: Record<string, unknown>;
+  }) => {
+    try {
+      await adminClient.from("integration_logs").insert({
+        flow_name: "PA_DISPONIBILIDADE_REGISTRAR",
+        operation: entry.operation,
+        request_id: requestId,
+        sharepoint_item_id: entry.sharepointItemId ?? null,
+        http_status: entry.httpStatus ?? null,
+        success: entry.success,
+        error_message: entry.errorMessage ? entry.errorMessage.slice(0, 500) : null,
+        duration_ms: Date.now() - startedAt,
+        metadata: sanitizeForLog(entry.metadata ?? {}),
+      });
+    } catch {
+      // não interrompe resposta por falha de log
+    }
+  };
 
   try {
     const body = (await req.json()) as Record<string, unknown>;
@@ -52,7 +183,7 @@ Deno.serve(async (req) => {
     const justificativa = String(body.justificativa ?? "").trim();
     const rawArquivos = Array.isArray(body.arquivos) ? body.arquivos : [];
 
-    const arquivos: CreateAvailabilityPayload["arquivos"] = rawArquivos
+    const arquivos = rawArquivos
       .filter(
         (item): item is { nome: string; conteudoBase64: string } =>
           Boolean(item) &&
@@ -91,21 +222,17 @@ Deno.serve(async (req) => {
       arquivos,
     };
 
-    const { status, data } = await invokeCreateFlow(payload);
-    const rawData = (data ?? {}) as unknown as Record<string, unknown>;
+    const { status, data: rawData } = await invokeCreateFlow(payload);
     const rawId = rawData.sharepointItemId ?? rawData.itemId ?? rawData.id ?? rawData.ID;
     const hasRemoteId = rawId !== undefined && rawId !== null && String(rawId).trim().length > 0;
     const isHttpSuccess = status >= 200 && status < 300;
 
     if (!isHttpSuccess || (rawData.sucesso === false && !hasRemoteId)) {
-      await recordIntegrationLog(adminClient, {
-        flowName: "PA_DISPONIBILIDADE_REGISTRAR",
+      await logIntegration({
         operation: "create",
-        requestId,
         httpStatus: status,
         success: false,
         errorMessage: "Fluxo 01 não retornou confirmação nem sharepointItemId.",
-        durationMs: Date.now() - startedAt,
       });
       return jsonResponse({ sucesso: false, erro: "Não foi possível confirmar a gravação no SharePoint." }, 502);
     }
@@ -119,12 +246,11 @@ Deno.serve(async (req) => {
     const caminhoPasta = String(
       rawData.caminhoPasta ?? (hasRemoteId ? `/Documentos/Disponibilidade/${sharepointItemId}` : ""),
     ).trim();
-    const allowedStatuses = new Set(["Pendente", "Aprovada", "Reprovada", "Paga"]);
     const candidateStatus = String(rawData.status ?? "Pendente").trim();
-    const spStatus = allowedStatuses.has(candidateStatus) ? candidateStatus : "Pendente";
+    const spStatus = STATUS_PERMITIDOS.has(candidateStatus) ? candidateStatus : "Pendente";
     const syncStatus = hasRemoteId ? "synced" : "pending";
 
-    // Espelhamento somente após confirmação no SharePoint (UPSERT sem arquivos/Base64)
+    // Espelhamento somente após confirmação do fluxo (sem arquivos/Base64)
     const { error: mirrorError } = await adminClient.from("disponibilidades_mirror").upsert(
       {
         sharepoint_item_id: sharepointItemId,
@@ -150,18 +276,14 @@ Deno.serve(async (req) => {
     );
 
     if (mirrorError) {
-      await recordIntegrationLog(adminClient, {
-        flowName: "PA_DISPONIBILIDADE_REGISTRAR",
+      await logIntegration({
         operation: "mirror_upsert",
-        requestId,
         sharepointItemId,
         httpStatus: status,
         success: false,
         errorMessage: mirrorError.message,
-        durationMs: Date.now() - startedAt,
       });
 
-      // NÃO induzir o usuário a reenviar: SharePoint já gravou o item oficial.
       return jsonResponse(
         {
           sucesso: true,
@@ -177,26 +299,27 @@ Deno.serve(async (req) => {
       );
     }
 
-    await recordIntegrationLog(adminClient, {
-      flowName: "PA_DISPONIBILIDADE_REGISTRAR",
+    await logIntegration({
       operation: "create",
-      requestId,
       sharepointItemId,
       httpStatus: status,
       success: true,
-      durationMs: Date.now() - startedAt,
       metadata: { protocolo, caminhoPasta, quantidadeArquivos: arquivos.length, syncStatus },
     });
 
-    await recordAuditLog(adminClient, {
-      actorEmail: "portal-publico",
-      actorRole: "PUBLICO",
-      action: "CREATE_AVAILABILITY",
-      entityType: "disponibilidade",
-      sharepointItemId,
-      protocolo,
-      metadata: { empresa, regional, obra, valorSolicitado },
-    });
+    try {
+      await adminClient.from("audit_logs").insert({
+        actor_email: "portal-publico",
+        actor_role: "PUBLICO",
+        action: "CREATE_AVAILABILITY",
+        entity_type: "disponibilidade",
+        sharepoint_item_id: sharepointItemId,
+        protocolo,
+        metadata: sanitizeForLog({ empresa, regional, obra, valorSolicitado }),
+      });
+    } catch {
+      // não interrompe resposta por falha de auditoria
+    }
 
     return jsonResponse({
       sucesso: true,
@@ -218,13 +341,10 @@ Deno.serve(async (req) => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro interno ao enviar disponibilidade.";
-    await recordIntegrationLog(adminClient, {
-      flowName: "PA_DISPONIBILIDADE_REGISTRAR",
+    await logIntegration({
       operation: "create",
-      requestId,
       success: false,
       errorMessage: message,
-      durationMs: Date.now() - startedAt,
     });
     return jsonResponse({ sucesso: false, erro: message }, 500);
   }

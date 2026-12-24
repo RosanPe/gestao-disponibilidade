@@ -11,8 +11,9 @@
 > **Ação obrigatória antes de produção:** Regenerar a chave `sig` do gatilho HTTP do Fluxo 01 (`PA_DISPONIBILIDADE_REGISTRAR`) caso tenha sido compartilhada em conversas ou ferramentas externas.
 
 ## 2. Controle de Acesso e Autenticação
-- Supabase Auth com e-mail OTP (`shouldCreateUser: false`).
-- Restrição explícita ao domínio `@energisa.com.br` no frontend e **obrigatoriamente** no backend (`_shared/auth.ts` + constraint em `profiles` e `authorized_users`).
+- Supabase Auth com e-mail OTP / Magic Link (PKCE) e opção de SSO **Microsoft / Outlook** (`provider: 'azure'`).
+- Restrição obrigatória ao domínio `@energisa.com.br` no frontend **e no banco de dados**: o trigger `handle_new_corporate_user` em `auth.users` rejeita (`RAISE EXCEPTION`) qualquer e-mail fora de `@energisa.com.br` antes da criação do usuário.
+- Auto-provisionamento: colaboradores `@energisa.com.br` pré-cadastrados em `authorized_users` recebem seu papel configurado (ex.: `ADMIN`); demais entram automaticamente com perfil inicial `CONSULTA` (somente leitura) até elevação por um `ADMIN`.
 - Todas as operações administrativas validam JWT + usuário ativo + perfil na tabela `user_roles` dentro das Edge Functions e nas policies RLS.
 
 ## 3. Proteção de Exclusão

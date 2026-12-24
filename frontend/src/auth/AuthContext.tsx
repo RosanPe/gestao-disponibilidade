@@ -8,6 +8,7 @@ interface AuthContextValue {
   isDemoMode: boolean;
   requestOtp: (email: string) => Promise<void>;
   verifyOtp: (email: string, token: string) => Promise<void>;
+  signInWithMicrosoft: () => Promise<void>;
   loginDemo: (role: AppRole) => void;
   switchDemoRole: (role: AppRole) => void;
   signOut: () => Promise<void>;
@@ -33,6 +34,10 @@ function makeDemoUser(role: AppRole): AuthSessionUser {
   };
 }
 
+function getRedirectUrl(): string {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthSessionUser | null>(() => {
     if (isSupabaseConfigured) return null;
@@ -48,10 +53,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = async (userId: string, email: string, throwOnMissing = false) => {
     if (!supabase) return;
-    const [{ data: profile }, { data: roles }] = await Promise.all([
-      supabase.from('profiles').select('full_name, active').eq('id', userId).maybeSingle(),
-      supabase.from('user_roles').select('role').eq('user_id', userId),
-    ]);
 
     if (!email.toLowerCase().endsWith('@energisa.com.br')) {
       await supabase.auth.signOut();
@@ -62,12 +63,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const fetchProfileAndRole = async () =>
+      Promise.all([
+        supabase!.from('profiles').select('full_name, active').eq('id', userId).maybeSingle(),
+        supabase!.from('user_roles').select('role').eq('user_id', userId),
+      ]);
+
+    let [{ data: profile }, { data: roles }] = await fetchProfileAndRole();
+
+    // Pequena espera para sincronizar com o trigger de provisionamento no primeiro acesso
+    if (!profile) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      [{ data: profile }, { data: roles }] = await fetchProfileAndRole();
+    }
+
     if (!profile || !profile.active) {
       await supabase.auth.signOut();
       setUser(null);
       if (throwOnMissing) {
         throw new Error(
-          'Usuário autenticado, mas sem cadastro ativo em public.profiles. Cadastre o perfil e papel no Supabase.',
+          'Usuário autenticado, mas sem perfil ativo em public.profiles. Execute a migration 202612240002_corporate_auto_auth.sql no Supabase.',
         );
       }
       return;
@@ -117,7 +132,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { error } = await supabase.auth.signInWithOtp({
       email: normalized,
-      options: { shouldCreateUser: false },
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: getRedirectUrl(),
+      },
     });
     if (error) throw new Error(error.message);
   };
@@ -135,6 +153,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (data.user?.email) {
       await loadProfile(data.user.id, data.user.email, true);
     }
+  };
+
+  const signInWithMicrosoft = async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Supabase não configurado neste ambiente.');
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'azure',
+      options: {
+        scopes: 'email openid profile',
+        redirectTo: getRedirectUrl(),
+      },
+    });
+    if (error) throw new Error(error.message);
   };
 
   const loginDemo = (role: AppRole) => {
@@ -172,6 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isDemoMode: !isSupabaseConfigured,
         requestOtp,
         verifyOtp,
+        signInWithMicrosoft,
         loginDemo,
         switchDemoRole,
         signOut,

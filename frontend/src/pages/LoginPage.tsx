@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2, FlaskConical, KeyRound, Mail } from 'lucide-react';
+import { Building2, FlaskConical, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { corporateLoginSchema } from '@/schemas/availabilitySchema';
 import { useAuth } from '@/auth/AuthContext';
 import { DemoBanner } from '@/components/DemoBanner';
@@ -14,11 +14,12 @@ import type { AppRole } from '@/types/domain';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { user, isDemoMode, requestOtp, verifyOtp, loginDemo } = useAuth();
+  const { user, isDemoMode, requestOtp, verifyOtp, signInWithMicrosoft, loginDemo } = useAuth();
   const [step, setStep] = useState<'email' | 'otp'>('email');
   const [otpEmail, setOtpEmail] = useState('');
   const [otpToken, setOtpToken] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [microsoftLoading, setMicrosoftLoading] = useState(false);
   const [demoRole, setDemoRole] = useState<AppRole>('ADMIN');
 
   const {
@@ -40,7 +41,7 @@ export function LoginPage() {
       setOtpEmail(email);
       setStep('otp');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao solicitar código OTP.');
+      setError(err instanceof Error ? err.message : 'Falha ao enviar acesso para o e-mail corporativo.');
     }
   };
 
@@ -52,6 +53,17 @@ export function LoginPage() {
       navigate('/gestao');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Código OTP inválido.');
+    }
+  };
+
+  const handleMicrosoftLogin = async () => {
+    setError(null);
+    setMicrosoftLoading(true);
+    try {
+      await signInWithMicrosoft();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível iniciar o login com Microsoft / Outlook.');
+      setMicrosoftLoading(false);
     }
   };
 
@@ -70,42 +82,72 @@ export function LoginPage() {
               <Building2 className="h-6 w-6" />
             </div>
             <h1 className="text-xl font-bold text-slate-900">Portal Administrativo</h1>
-            <p className="text-sm text-slate-500">Autenticação corporativa via e-mail OTP (@energisa.com.br)</p>
+            <p className="text-sm text-slate-500">Acesso corporativo exclusivo @energisa.com.br</p>
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle>{step === 'email' ? 'Entrar com E-mail Corporativo' : 'Confirmar Código OTP'}</CardTitle>
+              <CardTitle>{step === 'email' ? 'Entrar com E-mail Corporativo' : 'Confirmar Acesso'}</CardTitle>
               <CardDescription>
                 {step === 'email'
-                  ? 'Acesso exclusivo para usuários previamente autorizados (shouldCreateUser: false).'
-                  : `Digite o código enviado para ${otpEmail}.`}
+                  ? 'Qualquer colaborador @energisa.com.br pode entrar sem cadastro prévio via e-mail (código OTP ou link no Outlook) ou conta Microsoft.'
+                  : `Enviamos o acesso para ${otpEmail}. Digite o código de 6 dígitos recebido ou clique diretamente no link enviado ao seu Outlook.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {error && <Alert variant="danger">{error}</Alert>}
 
               {step === 'email' ? (
-                <form onSubmit={handleSubmit(handleRequestOtp)} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="email">E-mail corporativo</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="nome.sobrenome@energisa.com.br"
-                      {...register('email')}
-                    />
-                    {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
+                <div className="space-y-4">
+                  <form onSubmit={handleSubmit(handleRequestOtp)} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="email">E-mail corporativo</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="nome.sobrenome@energisa.com.br"
+                        {...register('email')}
+                      />
+                      {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
+                    </div>
+                    <Button type="submit" className="w-full" disabled={isSubmitting || isDemoMode}>
+                      <Mail className="h-4 w-4" />
+                      {isDemoMode
+                        ? 'Login corporativo disponível após configurar Supabase'
+                        : isSubmitting
+                          ? 'Enviando…'
+                          : 'Receber código / link no Outlook'}
+                    </Button>
+                  </form>
+
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-slate-200" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-white px-2 text-slate-400">ou</span>
+                    </div>
                   </div>
-                  <Button type="submit" className="w-full" disabled={isSubmitting || isDemoMode}>
-                    <Mail className="h-4 w-4" />
-                    {isDemoMode ? 'OTP disponível após configurar Supabase' : isSubmitting ? 'Enviando…' : 'Enviar código OTP'}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={isDemoMode || microsoftLoading}
+                    onClick={handleMicrosoftLogin}
+                  >
+                    <ShieldCheck className="h-4 w-4 text-brand-700" />
+                    {microsoftLoading ? 'Redirecionando…' : 'Entrar com Microsoft / Outlook'}
                   </Button>
-                </form>
+                </div>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <Alert variant="info">
+                    Verifique sua caixa de entrada (e spam) no Outlook. Se o e-mail trouxer um link de acesso, basta
+                    clicar nele; se trouxer um código numérico, informe abaixo.
+                  </Alert>
                   <div className="space-y-1.5">
-                    <Label htmlFor="otp">Código de verificação</Label>
+                    <Label htmlFor="otp">Código de verificação (opcional se clicou no link)</Label>
                     <Input
                       id="otp"
                       placeholder="000000"
@@ -117,7 +159,7 @@ export function LoginPage() {
                     <Button type="button" variant="outline" onClick={() => setStep('email')}>
                       Voltar
                     </Button>
-                    <Button type="submit" className="flex-1">
+                    <Button type="submit" className="flex-1" disabled={!otpToken.trim()}>
                       <KeyRound className="h-4 w-4" />
                       Validar e Entrar
                     </Button>
