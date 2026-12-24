@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Building2, FlaskConical, KeyRound, Mail } from 'lucide-react';
@@ -14,7 +14,7 @@ import type { AppRole } from '@/types/domain';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { isDemoMode, requestOtp, verifyOtp, loginDemo } = useAuth();
+  const { user, isDemoMode, requestOtp, verifyOtp, loginDemo } = useAuth();
   const [step, setStep] = useState<'email' | 'otp'>('email');
   const [otpEmail, setOtpEmail] = useState('');
   const [otpToken, setOtpToken] = useState('');
@@ -28,6 +28,10 @@ export function LoginPage() {
   } = useForm<{ email: string }>({
     resolver: zodResolver(corporateLoginSchema),
   });
+
+  if (user) {
+    return <Navigate to="/gestao" replace />;
+  }
 
   const handleRequestOtp = async ({ email }: { email: string }) => {
     setError(null);

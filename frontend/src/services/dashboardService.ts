@@ -1,4 +1,5 @@
 import { getAllActiveAvailabilities } from './availabilityService';
+import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { DEMO_LOTE_ITENS, DEMO_PAGAMENTOS } from './demoData';
 import { EMPRESAS_PERMITIDAS, REGIONAIS_PERMITIDAS, type Disponibilidade } from '@/types/domain';
 
@@ -56,13 +57,30 @@ export async function loadDashboardSnapshot(filters?: {
   const spIds = new Set(items.map((i) => i.sharepoint_item_id));
   const valorSolicitado = items.reduce((sum, i) => sum + i.valor_solicitado, 0);
   const valorAprovado = items.reduce((sum, i) => sum + (i.valor_aprovado ?? 0), 0);
-  const valorEmLotes = DEMO_LOTE_ITENS.filter((li) => spIds.has(li.sharepoint_item_id)).reduce(
-    (sum, li) => sum + li.valor_incluido,
-    0,
-  );
-  const valorPago = DEMO_PAGAMENTOS.filter(
-    (p) => spIds.has(p.sharepoint_item_id) && p.status === 'Pago',
-  ).reduce((sum, p) => sum + p.valor_pago, 0);
+
+  let valorEmLotes = 0;
+  let valorPago = 0;
+
+  if (!isSupabaseConfigured || !supabase) {
+    valorEmLotes = DEMO_LOTE_ITENS.filter((li) => spIds.has(li.sharepoint_item_id)).reduce(
+      (sum, li) => sum + li.valor_incluido,
+      0,
+    );
+    valorPago = DEMO_PAGAMENTOS.filter(
+      (p) => spIds.has(p.sharepoint_item_id) && p.status === 'Pago',
+    ).reduce((sum, p) => sum + p.valor_pago, 0);
+  } else {
+    const [{ data: loteItens }, { data: pagamentos }] = await Promise.all([
+      supabase.from('lote_itens').select('sharepoint_item_id, valor_incluido'),
+      supabase.from('pagamentos').select('sharepoint_item_id, valor_pago, status'),
+    ]);
+    valorEmLotes = (loteItens ?? [])
+      .filter((li) => spIds.has(String(li.sharepoint_item_id)))
+      .reduce((sum, li) => sum + Number(li.valor_incluido ?? 0), 0);
+    valorPago = (pagamentos ?? [])
+      .filter((p) => spIds.has(String(p.sharepoint_item_id)) && p.status === 'Pago')
+      .reduce((sum, p) => sum + Number(p.valor_pago ?? 0), 0);
+  }
 
   const monthMap = new Map<string, MonthlyMetricRow>();
   const empresaMap = new Map<string, { valor: number; quantidade: number }>();

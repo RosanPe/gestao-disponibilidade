@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { corsHeaders } from "./cors.ts";
 
 export type AppRole = "ADMIN" | "GESTOR" | "ANALISTA" | "FINANCEIRO" | "CONSULTA";
 
@@ -33,7 +34,7 @@ export async function requireCorporateUser(
     return {
       error: new Response(JSON.stringify({ erro: "Token de autenticação ausente." }), {
         status: 401,
-        headers: { "Content-Type": "application/json" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       }),
     };
   }
@@ -46,7 +47,7 @@ export async function requireCorporateUser(
     return {
       error: new Response(JSON.stringify({ erro: "Sessão inválida ou expirada." }), {
         status: 401,
-        headers: { "Content-Type": "application/json" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       }),
     };
   }
@@ -57,7 +58,7 @@ export async function requireCorporateUser(
     return {
       error: new Response(JSON.stringify({ erro: `Domínio não autorizado. Utilize @${allowedDomain}.` }), {
         status: 403,
-        headers: { "Content-Type": "application/json" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       }),
     };
   }
@@ -72,7 +73,7 @@ export async function requireCorporateUser(
     return {
       error: new Response(JSON.stringify({ erro: "Usuário não autorizado ou inativo." }), {
         status: 403,
-        headers: { "Content-Type": "application/json" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       }),
     };
   }
@@ -86,7 +87,7 @@ export async function requireCorporateUser(
     return {
       error: new Response(JSON.stringify({ erro: "Falha ao validar permissões." }), {
         status: 500,
-        headers: { "Content-Type": "application/json" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       }),
     };
   }
@@ -96,7 +97,7 @@ export async function requireCorporateUser(
     return {
       error: new Response(JSON.stringify({ erro: "Perfil sem permissão para executar esta operação." }), {
         status: 403,
-        headers: { "Content-Type": "application/json" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       }),
     };
   }

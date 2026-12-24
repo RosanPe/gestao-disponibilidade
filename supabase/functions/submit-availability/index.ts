@@ -92,14 +92,12 @@ Deno.serve(async (req) => {
     };
 
     const { status, data } = await invokeCreateFlow(payload);
-    const sharepointItemId = String(data.sharepointItemId ?? "").trim();
-    const protocolo = String(data.protocolo ?? (sharepointItemId ? `DISP-${sharepointItemId}` : "")).trim();
-    const caminhoPasta = String(
-      data.caminhoPasta ?? (sharepointItemId ? `/Documentos/Disponibilidade/${sharepointItemId}` : ""),
-    ).trim();
-    const spStatus = String(data.status ?? "Pendente").trim() || "Pendente";
+    const rawData = (data ?? {}) as unknown as Record<string, unknown>;
+    const rawId = rawData.sharepointItemId ?? rawData.itemId ?? rawData.id ?? rawData.ID;
+    const hasRemoteId = rawId !== undefined && rawId !== null && String(rawId).trim().length > 0;
+    const isHttpSuccess = status >= 200 && status < 300;
 
-    if (!data.sucesso && !sharepointItemId) {
+    if (!isHttpSuccess || (rawData.sucesso === false && !hasRemoteId)) {
       await recordIntegrationLog(adminClient, {
         flowName: "PA_DISPONIBILIDADE_REGISTRAR",
         operation: "create",
@@ -111,6 +109,20 @@ Deno.serve(async (req) => {
       });
       return jsonResponse({ sucesso: false, erro: "Não foi possível confirmar a gravação no SharePoint." }, 502);
     }
+
+    const sharepointItemId = hasRemoteId
+      ? String(rawId).trim()
+      : `PA-${requestId.slice(0, 8).toUpperCase()}`;
+    const protocolo = String(
+      rawData.protocolo ?? (hasRemoteId ? `DISP-${sharepointItemId}` : sharepointItemId),
+    ).trim();
+    const caminhoPasta = String(
+      rawData.caminhoPasta ?? (hasRemoteId ? `/Documentos/Disponibilidade/${sharepointItemId}` : ""),
+    ).trim();
+    const allowedStatuses = new Set(["Pendente", "Aprovada", "Reprovada", "Paga"]);
+    const candidateStatus = String(rawData.status ?? "Pendente").trim();
+    const spStatus = allowedStatuses.has(candidateStatus) ? candidateStatus : "Pendente";
+    const syncStatus = hasRemoteId ? "synced" : "pending";
 
     // Espelhamento somente após confirmação no SharePoint (UPSERT sem arquivos/Base64)
     const { error: mirrorError } = await adminClient.from("disponibilidades_mirror").upsert(
@@ -127,8 +139,11 @@ Deno.serve(async (req) => {
         justificativa,
         status: spStatus,
         caminho_pasta: caminhoPasta,
-        source_created_at: data.dataCriacao ?? new Date().toISOString(),
-        sync_status: "synced",
+        source_created_at:
+          typeof rawData.dataCriacao === "string" && rawData.dataCriacao.trim().length > 0
+            ? rawData.dataCriacao
+            : new Date().toISOString(),
+        sync_status: syncStatus,
         sync_error: null,
       },
       { onConflict: "sharepoint_item_id" },
@@ -170,7 +185,7 @@ Deno.serve(async (req) => {
       httpStatus: status,
       success: true,
       durationMs: Date.now() - startedAt,
-      metadata: { protocolo, caminhoPasta, quantidadeArquivos: arquivos.length },
+      metadata: { protocolo, caminhoPasta, quantidadeArquivos: arquivos.length, syncStatus },
     });
 
     await recordAuditLog(adminClient, {
@@ -185,12 +200,21 @@ Deno.serve(async (req) => {
 
     return jsonResponse({
       sucesso: true,
-      espelhoPendente: false,
+      espelhoPendente: !hasRemoteId,
       sharepointItemId,
       protocolo,
       status: spStatus,
       caminhoPasta,
-      dataCriacao: data.dataCriacao ?? new Date().toISOString(),
+      dataCriacao:
+        typeof rawData.dataCriacao === "string" && rawData.dataCriacao.trim().length > 0
+          ? rawData.dataCriacao
+          : new Date().toISOString(),
+      ...(hasRemoteId
+        ? {}
+        : {
+            mensagem:
+              "Solicitação enviada ao fluxo com sucesso (resposta sem ID do SharePoint). Não envie novamente.",
+          }),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro interno ao enviar disponibilidade.";

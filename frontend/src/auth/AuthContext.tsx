@@ -46,33 +46,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
   const [loading, setLoading] = useState(isSupabaseConfigured);
 
+  const loadProfile = async (userId: string, email: string, throwOnMissing = false) => {
+    if (!supabase) return;
+    const [{ data: profile }, { data: roles }] = await Promise.all([
+      supabase.from('profiles').select('full_name, active').eq('id', userId).maybeSingle(),
+      supabase.from('user_roles').select('role').eq('user_id', userId),
+    ]);
+
+    if (!email.toLowerCase().endsWith('@energisa.com.br')) {
+      await supabase.auth.signOut();
+      setUser(null);
+      if (throwOnMissing) {
+        throw new Error('Acesso restrito ao domínio corporativo @energisa.com.br.');
+      }
+      return;
+    }
+
+    if (!profile || !profile.active) {
+      await supabase.auth.signOut();
+      setUser(null);
+      if (throwOnMissing) {
+        throw new Error(
+          'Usuário autenticado, mas sem cadastro ativo em public.profiles. Cadastre o perfil e papel no Supabase.',
+        );
+      }
+      return;
+    }
+
+    const primaryRole = (roles?.[0]?.role as AppRole | undefined) ?? 'CONSULTA';
+    setUser({
+      id: userId,
+      email,
+      fullName: profile.full_name,
+      role: primaryRole,
+      isDemo: false,
+    });
+  };
+
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
       setLoading(false);
       return;
     }
-
-    const loadProfile = async (userId: string, email: string) => {
-      const [{ data: profile }, { data: roles }] = await Promise.all([
-        supabase!.from('profiles').select('full_name, active').eq('id', userId).maybeSingle(),
-        supabase!.from('user_roles').select('role').eq('user_id', userId),
-      ]);
-
-      if (!profile || !profile.active || !email.toLowerCase().endsWith('@energisa.com.br')) {
-        await supabase!.auth.signOut();
-        setUser(null);
-        return;
-      }
-
-      const primaryRole = ((roles?.[0]?.role as AppRole | undefined) ?? 'CONSULTA');
-      setUser({
-        id: userId,
-        email,
-        fullName: profile.full_name,
-        role: primaryRole,
-        isDemo: false,
-      });
-    };
 
     supabase.auth.getSession().then(async ({ data }) => {
       if (data.session?.user.email) {
@@ -111,12 +126,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured || !supabase) {
       throw new Error('Supabase não configurado neste ambiente.');
     }
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       email: email.trim().toLowerCase(),
       token: token.trim(),
       type: 'email',
     });
     if (error) throw new Error(error.message);
+    if (data.user?.email) {
+      await loadProfile(data.user.id, data.user.email, true);
+    }
   };
 
   const loginDemo = (role: AppRole) => {
