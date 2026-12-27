@@ -140,8 +140,8 @@ export function LoginPage() {
               <CardTitle>{step === 'email' ? 'Entrar com E-mail Corporativo' : 'Confirmar Código'}</CardTitle>
               <CardDescription>
                 {step === 'email'
-                  ? 'Informe seu e-mail @energisa.com.br para receber um código numérico de acesso.'
-                  : `Informe o código numérico recebido em ${otpEmail}.`}
+                  ? 'Informe seu e-mail @energisa.com.br para receber o acesso no Outlook.'
+                  : `Enviamos o acesso para ${otpEmail}. Digite o código numérico ou clique no link recebido no e-mail.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -197,6 +197,10 @@ export function LoginPage() {
                 </div>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <Alert variant="info">
+                    Se o e-mail trouxe um <strong>link</strong> (padrão sem SMTP próprio), basta clicar nele para
+                    entrar automaticamente. Se trouxe um <strong>código numérico</strong>, digite abaixo.
+                  </Alert>
                   <div className="space-y-1.5">
                     <Label htmlFor="otp">Código de acesso</Label>
                     <Input

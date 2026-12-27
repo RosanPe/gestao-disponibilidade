@@ -136,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: normalized,
       options: {
         shouldCreateUser: true,
+        emailRedirectTo: getRedirectUrl(),
       },
     });
     if (error) throw new Error(error.message);
