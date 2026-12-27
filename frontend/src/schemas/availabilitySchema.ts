@@ -98,8 +98,7 @@ export function buildFlow01Payload(input: {
     empresa: input.empresa,
     regional: input.regional,
     obra: sanitizeOnlyDigits(input.obra),
-    dataInicio: data,
-    dataFim: data,
+    dataSolicitacao: data,
     valorSolicitado: normalizeValorSolicitado(input.valorSolicitado),
     justificativa: input.justificativa.trim(),
     arquivos: (input.arquivos ?? []).map((arq) => ({

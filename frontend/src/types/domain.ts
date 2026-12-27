@@ -154,8 +154,7 @@ export interface SubmitAvailabilityPayload {
   empresa: EmpresaPermitida;
   regional: RegionalPermitida;
   obra: string;
-  dataInicio: string;
-  dataFim: string;
+  dataSolicitacao: string;
   valorSolicitado: string; // Ex.: "1500.00"
   justificativa: string;
   arquivos: Flow01FilePayload[];

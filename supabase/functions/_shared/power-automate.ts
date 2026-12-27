@@ -6,8 +6,7 @@ export interface CreateAvailabilityPayload {
   empresa: string;
   regional: string;
   obra: string;
-  dataInicio: string; // YYYY-MM-DD
-  dataFim: string; // YYYY-MM-DD
+  dataSolicitacao: string; // YYYY-MM-DD
   valorSolicitado: string; // ex.: "1500.00"
   justificativa: string;
   arquivos: Array<{

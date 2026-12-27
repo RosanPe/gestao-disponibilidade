@@ -102,7 +102,7 @@ export function PublicAvailabilityForm() {
           regional: payload.regional,
           obra: payload.obra,
           valorSolicitado: payload.valorSolicitado,
-          dataSolicitacao: payload.dataInicio,
+          dataSolicitacao: payload.dataSolicitacao,
           arquivosSelecionados: selectedFiles.map((f) => f.name),
         },
       });

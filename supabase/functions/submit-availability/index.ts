@@ -76,8 +76,7 @@ interface CreateAvailabilityPayload {
   empresa: string;
   regional: string;
   obra: string;
-  dataInicio: string;
-  dataFim: string;
+  dataSolicitacao: string;
   valorSolicitado: string;
   justificativa: string;
   arquivos: Array<{ nome: string; conteudoBase64: string }>;
@@ -216,8 +215,7 @@ Deno.serve(async (req) => {
       empresa,
       regional,
       obra,
-      dataInicio,
-      dataFim,
+      dataSolicitacao: dataInicio,
       valorSolicitado,
       justificativa,
       arquivos,
