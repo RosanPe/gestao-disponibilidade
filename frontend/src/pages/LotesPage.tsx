@@ -11,8 +11,10 @@ export function LotesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Lotes Financeiros</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          Lotes Financeiros
+        </h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           Estrutura inicial preparada para agrupamento de disponibilidades aprovadas por competência e vínculo com{' '}
           <code className="font-mono">sharepoint_item_id</code>.
         </p>
@@ -42,15 +44,19 @@ export function LotesPage() {
               </THead>
               <tbody>
                 {lotes.map((lote) => (
-                  <tr key={lote.id}>
-                    <Td className="font-mono text-xs font-semibold text-slate-900">{lote.codigo}</Td>
+                  <tr key={lote.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <Td className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {lote.codigo}
+                    </Td>
                     <Td>{lote.descricao}</Td>
                     <Td>{lote.competencia}</Td>
                     <Td>
                       <Badge variant={lote.status === 'Fechado' ? 'green' : 'blue'}>{lote.status}</Badge>
                     </Td>
                     <Td className="text-right font-semibold">{formatCurrency(lote.valor_total)}</Td>
-                    <Td className="text-xs text-slate-500">{formatDateTimeBR(lote.created_at)}</Td>
+                    <Td className="text-xs text-slate-500 dark:text-slate-400">
+                      {formatDateTimeBR(lote.created_at)}
+                    </Td>
                   </tr>
                 ))}
               </tbody>
@@ -77,7 +83,7 @@ export function LotesPage() {
               </THead>
               <tbody>
                 {itens.map((item) => (
-                  <tr key={item.id}>
+                  <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                     <Td className="font-mono text-xs font-semibold">{item.lote_codigo}</Td>
                     <Td className="font-mono text-xs">{item.protocolo}</Td>
                     <Td className="font-mono text-xs">{item.sharepoint_item_id}</Td>

@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Loader2, RefreshCw, ShieldCheck, UserPlus, Workflow } from 'lucide-react';
+import { Navigate } from 'react-router-dom';
+import { Link2, Loader2, RefreshCw, Save, ShieldCheck, UserPlus, Workflow } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { listCorporateUsers, upsertCorporateUser } from '@/services/usersService';
+import { getSharePointBaseUrl, saveSharePointBaseUrl } from '@/services/settingsService';
 import { isSupabaseConfigured } from '@/services/supabaseClient';
-import { canManageUsers, type AppRole, type AuthorizedUser } from '@/types/domain';
+import {
+  canAccessSettings,
+  canManageUsers,
+  SETTINGS_ALLOWED_EMAIL,
+  type AppRole,
+  type AuthorizedUser,
+} from '@/types/domain';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
@@ -16,21 +24,24 @@ const FLOWS = [
     name: 'PA_DISPONIBILIDADE_REGISTRAR',
     secret: 'POWER_AUTOMATE_CREATE_URL',
     edgeFn: 'submit-availability',
-    description: 'Cadastro na lista SharePoint, criação da pasta, upload de anexos e espelho UPSERT.',
-    statusLabel: 'Fluxo 01 — Cadastro e anexos',
+    description:
+      'Cadastro na lista SharePoint, criação da pasta, upload de anexos e espelho UPSERT (incluindo links diretos HTTPS quando retornados).',
+    statusLabel: 'Fluxo 01 — Cadastro e links',
   },
   {
     name: 'PA_DISPONIBILIDADE_ARQUIVOS',
     secret: 'POWER_AUTOMATE_FILES_URL',
     edgeFn: 'get-availability-files / get-file-content',
-    description: 'Operações listar_arquivos e obter_arquivo sob demanda nos detalhes (zero persistência de Base64).',
-    statusLabel: 'Fluxo 02 — Documentos sob demanda',
+    description:
+      'Mantido no backend para compatibilidade. Na nova experiência, a visualização de PDFs/imagens usa link direto do SharePoint para abrir instantaneamente.',
+    statusLabel: 'Fluxo 02 — Compatibilidade',
   },
   {
     name: 'PA_DISPONIBILIDADE_EXCLUIR',
     secret: 'POWER_AUTOMATE_DELETE_URL',
     edgeFn: 'delete-availability',
-    description: 'Exclusão idempotente acionada apenas pelo backend (ADMIN/GESTOR), com trava financeira e soft-delete.',
+    description:
+      'Exclusão idempotente acionada apenas pelo backend (ADMIN/GESTOR), com trava financeira e soft-delete.',
     statusLabel: 'Fluxo 03 — Exclusão protegida',
   },
 ];
@@ -39,6 +50,7 @@ const ROLES: AppRole[] = ['ADMIN', 'GESTOR', 'ANALISTA', 'FINANCEIRO', 'CONSULTA
 
 export function ConfiguracoesPage() {
   const { user } = useAuth();
+  const isOwner = canAccessSettings(user?.email);
   const isAdmin = user ? canManageUsers(user.role) : false;
 
   const [users, setUsers] = useState<AuthorizedUser[]>([]);
@@ -52,6 +64,12 @@ export function ConfiguracoesPage() {
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState<AppRole>('CONSULTA');
   const [active, setActive] = useState(true);
+
+  const [spBaseUrl, setSpBaseUrl] = useState('');
+  const [spLoading, setSpLoading] = useState(true);
+  const [spSaving, setSpSaving] = useState(false);
+  const [spMsg, setSpMsg] = useState<string | null>(null);
+  const [spErr, setSpErr] = useState<string | null>(null);
 
   const loadUsers = async () => {
     setLoadingUsers(true);
@@ -67,12 +85,42 @@ export function ConfiguracoesPage() {
   };
 
   useEffect(() => {
+    if (!isOwner) return;
+
+    void getSharePointBaseUrl()
+      .then((url) => setSpBaseUrl(url))
+      .finally(() => setSpLoading(false));
+
     if (isAdmin) {
       void loadUsers();
     } else {
       setLoadingUsers(false);
     }
-  }, [isAdmin]);
+  }, [isOwner, isAdmin]);
+
+  if (!isOwner) {
+    return <Navigate to="/gestao" replace />;
+  }
+
+  const handleSaveSharePointBase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSpMsg(null);
+    setSpErr(null);
+    setSpSaving(true);
+    try {
+      const saved = await saveSharePointBaseUrl(spBaseUrl);
+      setSpBaseUrl(saved);
+      setSpMsg(
+        saved
+          ? 'URL base do SharePoint salva com sucesso. Os links diretos serão montados automaticamente para caminhos relativos.'
+          : 'URL base do SharePoint removida.',
+      );
+    } catch (err) {
+      setSpErr(err instanceof Error ? err.message : 'Erro ao salvar URL base do SharePoint.');
+    } finally {
+      setSpSaving(false);
+    }
+  };
 
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,9 +154,12 @@ export function ConfiguracoesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Configurações e Usuários</h1>
-        <p className="text-sm text-slate-500">
-          Visão geral da integração dos três fluxos Power Automate e gerenciamento de perfis corporativos.
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          Configurações e Usuários
+        </h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Acesso exclusivo para <span className="font-mono">{SETTINGS_ALLOWED_EMAIL}</span>. Gerenciamento de
+          links diretos do SharePoint, arquitetura de fluxos e perfis corporativos.
         </p>
       </div>
 
@@ -121,12 +172,59 @@ export function ConfiguracoesPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Workflow className="h-5 w-5 text-brand-700" />
+            <Link2 className="h-5 w-5 text-brand-700 dark:text-blue-400" />
+            Link Direto do SharePoint
+          </CardTitle>
+          <CardDescription>
+            Configure a URL base do site SharePoint para abrir PDFs e imagens instantaneamente quando o registro
+            possuir apenas caminho relativo (ex.: <code className="font-mono">/Documentos/Disponibilidade/6</code>).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {spMsg && <Alert variant="success">{spMsg}</Alert>}
+          {spErr && <Alert variant="danger">{spErr}</Alert>}
+
+          <form onSubmit={handleSaveSharePointBase} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="cfg-sp-base">URL base do site SharePoint (HTTPS)</Label>
+              <Input
+                id="cfg-sp-base"
+                type="url"
+                disabled={spLoading || spSaving}
+                placeholder="https://energisa.sharepoint.com/sites/Disponibilidades"
+                value={spBaseUrl}
+                onChange={(e) => setSpBaseUrl(e.target.value)}
+              />
+            </div>
+            <Button type="submit" disabled={spLoading || spSaving}>
+              <Save className="h-4 w-4" />
+              {spSaving ? 'Salvando…' : 'Salvar URL base'}
+            </Button>
+          </form>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+            <p className="font-semibold text-slate-800 dark:text-slate-200 mb-1">
+              Retorno opcional direto no Fluxo 01 (PA_DISPONIBILIDADE_REGISTRAR):
+            </p>
+            <p>
+              Se o fluxo já devolver os campos <code className="font-mono">linkArquivo</code> (string HTTPS) e/ou{' '}
+              <code className="font-mono">arquivosLinks</code> (array de{' '}
+              <code className="font-mono">{'{ nome, url }'}</code>), a planilha e o card de ação abrirão cada
+              arquivo diretamente no SharePoint sem depender de chamada extra.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Workflow className="h-5 w-5 text-brand-700 dark:text-blue-400" />
             Status da Arquitetura de Integração
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-900/60">
             <span>Conexão Supabase (Auth + PostgreSQL + Edge Functions)</span>
             <Badge variant={isSupabaseConfigured ? 'green' : 'yellow'}>
               {isSupabaseConfigured ? 'Configurado' : 'Modo Demonstração'}
@@ -134,13 +232,16 @@ export function ConfiguracoesPage() {
           </div>
 
           {FLOWS.map((flow) => (
-            <div key={flow.name} className="rounded-lg border border-slate-200 p-4 space-y-1.5">
+            <div
+              key={flow.name}
+              className="rounded-lg border border-slate-200 p-4 space-y-1.5 dark:border-slate-800"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-sm font-semibold text-slate-900">{flow.name}</p>
+                <p className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-100">{flow.name}</p>
                 <Badge variant="blue">{flow.statusLabel}</Badge>
               </div>
-              <p className="text-xs text-slate-600">{flow.description}</p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-600 dark:text-slate-300">{flow.description}</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Secret: <code className="font-mono">{flow.secret}</code> • Edge Function:{' '}
                 <code className="font-mono">{flow.edgeFn}</code>
               </p>
@@ -153,7 +254,7 @@ export function ConfiguracoesPage() {
         <CardHeader className="flex-row items-center justify-between gap-4 space-y-0">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-emerald-700" />
+              <ShieldCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
               Usuários Corporativos (@energisa.com.br)
             </CardTitle>
             <CardDescription className="mt-1">
@@ -180,7 +281,7 @@ export function ConfiguracoesPage() {
 
               <form
                 onSubmit={handleSaveUser}
-                className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-12 sm:items-end"
+                className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-12 sm:items-end dark:border-slate-800 dark:bg-slate-900/60"
               >
                 <div className="space-y-1 sm:col-span-4">
                   <Label htmlFor="cfg-email">E-mail @energisa.com.br *</Label>
@@ -232,7 +333,7 @@ export function ConfiguracoesPage() {
               </form>
 
               {loadingUsers ? (
-                <div className="flex items-center gap-2 py-6 text-sm text-slate-500">
+                <div className="flex items-center gap-2 py-6 text-sm text-slate-500 dark:text-slate-400">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Carregando usuários…
                 </div>
@@ -250,8 +351,8 @@ export function ConfiguracoesPage() {
                     </THead>
                     <tbody>
                       {users.map((u) => (
-                        <tr key={u.email}>
-                          <Td className="font-medium text-slate-900">{u.full_name}</Td>
+                        <tr key={u.email} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                          <Td className="font-medium text-slate-900 dark:text-slate-100">{u.full_name}</Td>
                           <Td className="font-mono text-xs">{u.email}</Td>
                           <Td>
                             <Badge variant="blue">{u.default_role}</Badge>

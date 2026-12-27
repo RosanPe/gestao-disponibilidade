@@ -24,7 +24,9 @@ export function ConfirmacaoPage() {
     return (
       <Card>
         <CardContent className="space-y-4 py-10 text-center">
-          <p className="text-sm text-slate-600">Nenhuma confirmação recente encontrada nesta sessão.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Nenhuma confirmação recente encontrada nesta sessão.
+          </p>
           <Link to="/solicitar">
             <Button>Ir para o Formulário</Button>
           </Link>
@@ -54,47 +56,49 @@ export function ConfirmacaoPage() {
 
       <Card>
         <CardHeader className="items-center text-center">
-          <CheckCircle2 className="h-12 w-12 text-emerald-600 mb-2" />
+          <CheckCircle2 className="h-12 w-12 text-emerald-600 dark:text-emerald-400 mb-2" />
           <CardTitle className="text-xl">Protocolo de Confirmação</CardTitle>
-          <p className="mt-1 rounded-lg bg-slate-100 px-4 py-2 font-mono text-lg font-bold text-slate-900">
+          <p className="mt-1 rounded-lg bg-slate-100 px-4 py-2 font-mono text-lg font-bold text-slate-900 dark:bg-slate-800 dark:text-slate-100">
             {result.protocolo}
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <dl className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-800/50">
             <div>
-              <dt className="text-xs text-slate-500">ID SharePoint</dt>
-              <dd className="font-mono font-medium text-slate-900">{result.sharepointItemId}</dd>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">ID SharePoint</dt>
+              <dd className="font-mono font-medium text-slate-900 dark:text-slate-100">
+                {result.sharepointItemId}
+              </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Status inicial</dt>
-              <dd className="font-medium text-slate-900">{result.status}</dd>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Status inicial</dt>
+              <dd className="font-medium text-slate-900 dark:text-slate-100">{result.status}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Solicitante</dt>
-              <dd className="font-medium text-slate-900">{state.solicitante}</dd>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Solicitante</dt>
+              <dd className="font-medium text-slate-900 dark:text-slate-100">{state.solicitante}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Empresa</dt>
-              <dd className="font-medium text-slate-900">{state.empresa}</dd>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Empresa</dt>
+              <dd className="font-medium text-slate-900 dark:text-slate-100">{state.empresa}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Regional</dt>
-              <dd className="font-medium text-slate-900">{state.regional}</dd>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Regional</dt>
+              <dd className="font-medium text-slate-900 dark:text-slate-100">{state.regional}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Obra</dt>
-              <dd className="font-mono font-medium text-slate-900">{state.obra}</dd>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Obra</dt>
+              <dd className="font-mono font-medium text-slate-900 dark:text-slate-100">{state.obra}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Data da solicitação</dt>
-              <dd className="font-medium text-slate-900">
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Data da solicitação</dt>
+              <dd className="font-medium text-slate-900 dark:text-slate-100">
                 {formatDateBR(state.dataSolicitacao ?? '')}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Valor solicitado</dt>
-              <dd className="font-medium text-slate-900">
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Valor solicitado</dt>
+              <dd className="font-medium text-slate-900 dark:text-slate-100">
                 {formatCurrency(Number(state.valorSolicitado ?? 0))}
               </dd>
             </div>

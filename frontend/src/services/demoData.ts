@@ -2,13 +2,14 @@ import type {
   AuditLogEntry,
   AuthorizedUser,
   Disponibilidade,
-  DocumentItem,
   Lote,
   LoteItem,
   Obra,
   Pagamento,
   ValidacaoRecord,
 } from '@/types/domain';
+
+const DEMO_SP_BASE = 'https://energisa.sharepoint.com/sites/Disponibilidades';
 
 export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
   {
@@ -26,6 +27,17 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Teste completo de disponibilidade operacional para atendimento emergencial.',
     status: 'Pendente',
     caminho_pasta: '/Documentos/Disponibilidade/6',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/6/ordem-disponibilidade-006.pdf`,
+    arquivos_links: [
+      {
+        nome: 'ordem-disponibilidade-006.pdf',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/6/ordem-disponibilidade-006.pdf`,
+      },
+      {
+        nome: 'evidencia-equipe-campo.png',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/6/evidencia-equipe-campo.png`,
+      },
+    ],
     source_created_at: '2026-12-23T14:15:00Z',
     created_at: '2026-12-23T14:15:00Z',
     updated_at: '2026-12-23T14:15:00Z',
@@ -46,6 +58,17 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Disponibilidade de equipe linha viva para manutenção programada em subestação.',
     status: 'Aprovada',
     caminho_pasta: '/Documentos/Disponibilidade/7',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/7/relatorio-manutencao-007.pdf`,
+    arquivos_links: [
+      {
+        nome: 'relatorio-manutencao-007.pdf',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/7/relatorio-manutencao-007.pdf`,
+      },
+      {
+        nome: 'dossier-completo-subestacao.pdf',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/7/dossier-completo-subestacao.pdf`,
+      },
+    ],
     source_created_at: '2026-12-01T09:20:00Z',
     created_at: '2026-12-01T09:20:00Z',
     updated_at: '2026-12-03T16:40:00Z',
@@ -66,6 +89,13 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Plantão de caminhão cesto aéreo durante período de chuvas intensas.',
     status: 'Aprovada',
     caminho_pasta: '/Documentos/Disponibilidade/8',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/8/escala-plantao-agosto.pdf`,
+    arquivos_links: [
+      {
+        nome: 'escala-plantao-agosto.pdf',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/8/escala-plantao-agosto.pdf`,
+      },
+    ],
     source_created_at: '2026-08-05T11:05:00Z',
     created_at: '2026-08-05T11:05:00Z',
     updated_at: '2026-08-07T10:15:00Z',
@@ -86,6 +116,13 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Mobilização de equipe técnica para reforço de alimentador rural.',
     status: 'Pendente',
     caminho_pasta: '/Documentos/Disponibilidade/9',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/9/foto-mobilizacao-009.jpg`,
+    arquivos_links: [
+      {
+        nome: 'foto-mobilizacao-009.jpg',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/9/foto-mobilizacao-009.jpg`,
+      },
+    ],
     source_created_at: '2026-05-12T15:30:00Z',
     created_at: '2026-05-12T15:30:00Z',
     updated_at: '2026-05-14T08:50:00Z',
@@ -106,6 +143,13 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Disponibilidade fora do período previsto em aditivo contratual.',
     status: 'Reprovada',
     caminho_pasta: '/Documentos/Disponibilidade/10',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/10/solicitacao-010.pdf`,
+    arquivos_links: [
+      {
+        nome: 'solicitacao-010.pdf',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/10/solicitacao-010.pdf`,
+      },
+    ],
     source_created_at: '2026-03-14T13:10:00Z',
     created_at: '2026-03-14T13:10:00Z',
     updated_at: '2026-03-16T17:00:00Z',
@@ -126,6 +170,13 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Apoio operacional com guindauto para substituição de transformadores.',
     status: 'Paga',
     caminho_pasta: '/Documentos/Disponibilidade/11',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/11/comprovante-guindauto-011.pdf`,
+    arquivos_links: [
+      {
+        nome: 'comprovante-guindauto-011.pdf',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/11/comprovante-guindauto-011.pdf`,
+      },
+    ],
     source_created_at: '2026-10-05T10:00:00Z',
     created_at: '2026-10-05T10:00:00Z',
     updated_at: '2026-11-05T14:20:00Z',
@@ -146,6 +197,13 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Equipe de prontidão para restabelecimento após tempestade na região Norte.',
     status: 'Paga',
     caminho_pasta: '/Documentos/Disponibilidade/12',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/12/relatorio-tempestade-012.png`,
+    arquivos_links: [
+      {
+        nome: 'relatorio-tempestade-012.png',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/12/relatorio-tempestade-012.png`,
+      },
+    ],
     source_created_at: '2026-02-08T08:15:00Z',
     created_at: '2026-02-08T08:15:00Z',
     updated_at: '2026-02-28T11:30:00Z',
@@ -166,6 +224,13 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Plantão programado de subestação no fechamento do exercício 2025.',
     status: 'Paga',
     caminho_pasta: '/Documentos/Disponibilidade/13',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/13/plantao-se-013.pdf`,
+    arquivos_links: [
+      {
+        nome: 'plantao-se-013.pdf',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/13/plantao-se-013.pdf`,
+      },
+    ],
     source_created_at: '2025-11-01T10:00:00Z',
     created_at: '2025-11-01T10:00:00Z',
     updated_at: '2025-11-28T15:00:00Z',
@@ -186,6 +251,13 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Disponibilidade de caminhão munck para obra de reforço rural.',
     status: 'Aprovada',
     caminho_pasta: '/Documentos/Disponibilidade/14',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/14/munck-014.jpg`,
+    arquivos_links: [
+      {
+        nome: 'munck-014.jpg',
+        url: `${DEMO_SP_BASE}/Documentos/Disponibilidade/14/munck-014.jpg`,
+      },
+    ],
     source_created_at: '2025-06-10T09:00:00Z',
     created_at: '2025-06-10T09:00:00Z',
     updated_at: '2025-06-20T16:10:00Z',
@@ -206,61 +278,14 @@ export const DEMO_DISPONIBILIDADES: Disponibilidade[] = [
     justificativa: 'Solicitação sem evidência documental suficiente de mobilização.',
     status: 'Reprovada',
     caminho_pasta: '/Documentos/Disponibilidade/15',
+    link_arquivo: `${DEMO_SP_BASE}/Documentos/Disponibilidade/15`,
+    arquivos_links: [],
     source_created_at: '2025-02-03T13:20:00Z',
     created_at: '2025-02-03T13:20:00Z',
     updated_at: '2025-02-08T10:45:00Z',
     sync_status: 'synced',
   },
 ];
-
-export const DEMO_DOCUMENTS: Record<string, DocumentItem[]> = {
-  '6': [
-    {
-      fileId: 'sp-doc-6-1',
-      fileName: 'ordem-disponibilidade-006.pdf',
-      contentType: 'application/pdf',
-      fileSize: 218400,
-      fileExtension: 'pdf',
-      caminhoArquivo: '/Documentos/Disponibilidade/6/ordem-disponibilidade-006.pdf',
-    },
-    {
-      fileId: 'sp-doc-6-2',
-      fileName: 'evidencia-equipe-campo.png',
-      contentType: 'image/png',
-      fileSize: 384120,
-      fileExtension: 'png',
-      caminhoArquivo: '/Documentos/Disponibilidade/6/evidencia-equipe-campo.png',
-    },
-  ],
-  '7': [
-    {
-      fileId: 'sp-doc-7-1',
-      fileName: 'relatorio-manutencao-007.pdf',
-      contentType: 'application/pdf',
-      fileSize: 412900,
-      fileExtension: 'pdf',
-      caminhoArquivo: '/Documentos/Disponibilidade/7/relatorio-manutencao-007.pdf',
-    },
-    {
-      fileId: 'sp-doc-7-2',
-      fileName: 'dossier-completo-subestacao.pdf',
-      contentType: 'application/pdf',
-      fileSize: 12582912, // 12 MB — simula arquivo grande aberto via SharePoint
-      fileExtension: 'pdf',
-      caminhoArquivo: '/Documentos/Disponibilidade/7/dossier-completo-subestacao.pdf',
-    },
-  ],
-  '8': [
-    {
-      fileId: 'sp-doc-8-1',
-      fileName: 'escala-plantao-agosto.pdf',
-      contentType: 'application/pdf',
-      fileSize: 194500,
-      fileExtension: 'pdf',
-      caminhoArquivo: '/Documentos/Disponibilidade/8/escala-plantao-agosto.pdf',
-    },
-  ],
-};
 
 export const DEMO_OBRAS: Obra[] = [
   {

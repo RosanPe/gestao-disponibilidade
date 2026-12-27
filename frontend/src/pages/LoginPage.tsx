@@ -6,6 +6,7 @@ import { Building2, FlaskConical, KeyRound, Mail, RefreshCw, ShieldCheck } from 
 import { corporateLoginSchema } from '@/schemas/availabilitySchema';
 import { useAuth } from '@/auth/AuthContext';
 import { DemoBanner } from '@/components/DemoBanner';
+import { ThemeToggleButton } from '@/theme/ThemeContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/form-controls';
@@ -123,16 +124,21 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
       <DemoBanner />
+      <div className="flex justify-end px-4 pt-4">
+        <ThemeToggleButton />
+      </div>
       <div className="flex flex-1 items-center justify-center p-4">
         <div className="w-full max-w-md space-y-4">
           <div className="flex flex-col items-center text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white mb-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white mb-3 dark:bg-brand-600">
               <Building2 className="h-6 w-6" />
             </div>
-            <h1 className="text-xl font-bold text-slate-900">Portal Administrativo</h1>
-            <p className="text-sm text-slate-500">Acesso corporativo exclusivo @energisa.com.br</p>
+            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Portal Administrativo</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Acesso corporativo exclusivo @energisa.com.br
+            </p>
           </div>
 
           <Card>
@@ -159,7 +165,9 @@ export function LoginPage() {
                         placeholder="nome.sobrenome@energisa.com.br"
                         {...register('email')}
                       />
-                      {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
+                      {errors.email && (
+                        <p className="text-xs text-red-600 dark:text-red-400">{errors.email.message}</p>
+                      )}
                     </div>
                     <Button type="submit" className="w-full" disabled={isSubmitting || isDemoMode}>
                       <Mail className="h-4 w-4" />
@@ -175,10 +183,10 @@ export function LoginPage() {
                     <>
                       <div className="relative">
                         <div className="absolute inset-0 flex items-center">
-                          <span className="w-full border-t border-slate-200" />
+                          <span className="w-full border-t border-slate-200 dark:border-slate-700" />
                         </div>
                         <div className="relative flex justify-center text-xs uppercase">
-                          <span className="bg-white px-2 text-slate-400">ou</span>
+                          <span className="bg-white px-2 text-slate-400 dark:bg-slate-900">ou</span>
                         </div>
                       </div>
 
@@ -189,7 +197,7 @@ export function LoginPage() {
                         disabled={isDemoMode || microsoftLoading}
                         onClick={handleMicrosoftLogin}
                       >
-                        <ShieldCheck className="h-4 w-4 text-brand-700" />
+                        <ShieldCheck className="h-4 w-4 text-brand-700 dark:text-blue-400" />
                         {microsoftLoading ? 'Redirecionando…' : 'Entrar com Microsoft / Outlook'}
                       </Button>
                     </>
@@ -236,7 +244,7 @@ export function LoginPage() {
                       type="button"
                       disabled={cooldown > 0 || resending}
                       onClick={handleResendOtp}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline disabled:text-slate-400 disabled:no-underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline disabled:text-slate-400 disabled:no-underline dark:text-blue-400"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
                       {cooldown > 0 ? `Reenviar código em ${cooldown}s` : 'Reenviar código'}
@@ -246,8 +254,8 @@ export function LoginPage() {
               )}
 
               {isDemoMode && (
-                <div className="border-t border-slate-200 pt-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
+                <div className="border-t border-slate-200 pt-4 space-y-3 dark:border-slate-800">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
                     <FlaskConical className="h-4 w-4" />
                     Acesso de Demonstração (sem Supabase conectado)
                   </div>
@@ -273,8 +281,8 @@ export function LoginPage() {
             </CardContent>
           </Card>
 
-          <p className="text-center text-xs text-slate-500">
-            <Link to="/solicitar" className="text-brand-700 hover:underline">
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+            <Link to="/solicitar" className="text-brand-700 hover:underline dark:text-blue-400">
               ← Voltar para o Portal Público de Solicitação
             </Link>
           </p>

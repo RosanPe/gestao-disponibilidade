@@ -16,6 +16,7 @@ import { RotateCcw } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/form-controls';
 import { Button } from '@/components/ui/button';
+import { useTheme } from '@/theme/ThemeContext';
 import { formatCurrency } from '@/lib/utils';
 import type { DashboardSnapshot } from '@/services/dashboardService';
 
@@ -51,9 +52,26 @@ function matchesPeriod(mesNum: number, period: PeriodFilter): boolean {
 }
 
 export function DashboardCharts({ snapshot }: { snapshot: DashboardSnapshot }) {
+  const { isDark } = useTheme();
   const [selectedYear, setSelectedYear] = useState<string>('ALL');
   const [period, setPeriod] = useState<PeriodFilter>('ALL');
   const [metric, setMetric] = useState<ChartMetric>('valor');
+
+  const gridStroke = isDark ? '#334155' : '#e2e8f0';
+  const tickFill = isDark ? '#cbd5e1' : '#475569';
+  const tooltipStyle = isDark
+    ? {
+        backgroundColor: '#0f172a',
+        border: '1px solid #334155',
+        borderRadius: '8px',
+        color: '#f1f5f9',
+      }
+    : {
+        backgroundColor: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: '8px',
+        color: '#0f172a',
+      };
 
   const monthlyFiltered = useMemo(() => {
     const filtered = snapshot.monthlyRows.filter((row) => {
@@ -124,14 +142,14 @@ export function DashboardCharts({ snapshot }: { snapshot: DashboardSnapshot }) {
               <option value="S2">2º Semestre (Jul–Dez)</option>
             </Select>
 
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
               <button
                 type="button"
                 onClick={() => setMetric('valor')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   metric === 'valor'
-                    ? 'bg-white text-brand-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-900 dark:text-blue-400'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                 }`}
               >
                 Valores (R$)
@@ -141,8 +159,8 @@ export function DashboardCharts({ snapshot }: { snapshot: DashboardSnapshot }) {
                 onClick={() => setMetric('quantidade')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   metric === 'quantidade'
-                    ? 'bg-white text-brand-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-900 dark:text-blue-400'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                 }`}
               >
                 Quantidade
@@ -169,43 +187,46 @@ export function DashboardCharts({ snapshot }: { snapshot: DashboardSnapshot }) {
 
         <CardContent className="space-y-4">
           {/* Mini-resumo do período filtrado */}
-          <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-800/50">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {metric === 'valor' ? 'Total solicitado no recorte' : 'Solicitações no recorte'}
               </p>
-              <p className="mt-0.5 text-sm font-bold text-slate-900">
+              <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-100">
                 {metric === 'valor' ? formatCurrency(periodSummary.solicitado) : periodSummary.qtdTotal}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {metric === 'valor' ? 'Total aprovado no recorte' : 'Aprovadas / Pagas no recorte'}
               </p>
-              <p className="mt-0.5 text-sm font-bold text-emerald-700">
+              <p className="mt-0.5 text-sm font-bold text-emerald-700 dark:text-emerald-400">
                 {metric === 'valor' ? formatCurrency(periodSummary.aprovado) : periodSummary.qtdAprovada}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Taxa de aprovação (valor)
               </p>
-              <p className="mt-0.5 text-sm font-bold text-brand-700">{periodSummary.taxaAprovacao}%</p>
+              <p className="mt-0.5 text-sm font-bold text-brand-700 dark:text-blue-400">
+                {periodSummary.taxaAprovacao}%
+              </p>
             </div>
           </div>
 
           <div className="h-80">
             {monthlyFiltered.length === 0 ? (
-              <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500">
+              <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
                 Nenhum registro encontrado para o período selecionado.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyFiltered} barGap={6}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: tickFill }} />
+                  <YAxis tick={{ fontSize: 12, fill: tickFill }} />
                   <Tooltip
+                    contentStyle={tooltipStyle}
                     formatter={(val: number) => (metric === 'valor' ? formatCurrency(val) : `${val} reg.`)}
                   />
                   <Legend />
@@ -254,7 +275,7 @@ export function DashboardCharts({ snapshot }: { snapshot: DashboardSnapshot }) {
                     <Cell key={entry.status} fill={STATUS_COLORS[entry.status] ?? '#64748b'} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip contentStyle={tooltipStyle} />
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
@@ -268,10 +289,10 @@ export function DashboardCharts({ snapshot }: { snapshot: DashboardSnapshot }) {
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={snapshot.byEmpresa} layout="vertical" margin={{ left: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="empresa" width={110} tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(val: number) => formatCurrency(val)} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis type="number" tick={{ fontSize: 11, fill: tickFill }} />
+                <YAxis type="category" dataKey="empresa" width={110} tick={{ fontSize: 11, fill: tickFill }} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(val: number) => formatCurrency(val)} />
                 <Bar dataKey="valor" name="Valor" fill="#1d4ed8" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -285,10 +306,10 @@ export function DashboardCharts({ snapshot }: { snapshot: DashboardSnapshot }) {
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={snapshot.byRegional}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="regional" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(val: number) => formatCurrency(val)} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis dataKey="regional" tick={{ fontSize: 12, fill: tickFill }} />
+                <YAxis tick={{ fontSize: 11, fill: tickFill }} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(val: number) => formatCurrency(val)} />
                 <Bar dataKey="valor" name="Valor" fill="#0f766e" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>

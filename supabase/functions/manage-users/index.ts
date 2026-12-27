@@ -11,6 +11,7 @@ const corsHeaders: Record<string, string> = {
 
 type AppRole = "ADMIN" | "GESTOR" | "ANALISTA" | "FINANCEIRO" | "CONSULTA";
 const VALID_ROLES: AppRole[] = ["ADMIN", "GESTOR", "ANALISTA", "FINANCEIRO", "CONSULTA"];
+const SETTINGS_ALLOWED_EMAIL = "pedro.rosan@energisa.com.br";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -61,8 +62,12 @@ Deno.serve(async (req) => {
       .select("role")
       .eq("user_id", actorProfile.id);
     const isAdmin = (actorRoles ?? []).some((r) => r.role === "ADMIN");
-    if (!isAdmin) {
-      return jsonResponse({ erro: "Apenas administradores podem gerenciar usuários." }, 403);
+    const isAllowedOwner = actorProfile.email.toLowerCase() === SETTINGS_ALLOWED_EMAIL;
+    if (!isAdmin || !isAllowedOwner) {
+      return jsonResponse(
+        { erro: "Acesso restrito exclusivamente ao administrador autorizado de configurações." },
+        403,
+      );
     }
 
     const listUsers = async () => {

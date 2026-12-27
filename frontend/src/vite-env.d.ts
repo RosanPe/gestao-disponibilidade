@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_ANON_KEY?: string;
   readonly VITE_BASE_PATH?: string;
   readonly VITE_ENABLE_MICROSOFT_OAUTH?: string;
+  readonly VITE_SHAREPOINT_BASE_URL?: string;
 }
 
 interface ImportMeta {

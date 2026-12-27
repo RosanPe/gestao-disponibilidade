@@ -105,14 +105,22 @@ export function DeleteAvailabilityDialog({
               placeholder="Descreva o motivo técnico/administrativo (mínimo 10 caracteres)…"
               {...register('justificativa')}
             />
-            {errors.justificativa && <p className="text-xs text-red-600">{errors.justificativa.message}</p>}
+            {errors.justificativa && (
+              <p className="text-xs text-red-600 dark:text-red-400">{errors.justificativa.message}</p>
+            )}
           </div>
 
-          <label className="flex items-start gap-2.5 text-sm text-slate-700">
-            <input type="checkbox" className="mt-1 h-4 w-4 rounded border-slate-300" {...register('confirmacao')} />
+          <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 rounded border-slate-300 dark:border-slate-600 dark:bg-slate-800"
+              {...register('confirmacao')}
+            />
             <span>Confirmo que desejo excluir permanentemente o item e seus documentos no SharePoint.</span>
           </label>
-          {errors.confirmacao && <p className="text-xs text-red-600">{errors.confirmacao.message}</p>}
+          {errors.confirmacao && (
+            <p className="text-xs text-red-600 dark:text-red-400">{errors.confirmacao.message}</p>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={handleClose}>

@@ -24,6 +24,17 @@ export type ValidationAction =
   | 'Marcar como Paga'
   | 'Retornar para Pendente';
 
+export const SETTINGS_ALLOWED_EMAIL = 'pedro.rosan@energisa.com.br';
+
+export function canAccessSettings(email?: string | null): boolean {
+  return (email ?? '').trim().toLowerCase() === SETTINGS_ALLOWED_EMAIL;
+}
+
+export interface SharePointFileLink {
+  nome: string;
+  url: string;
+}
+
 export interface Disponibilidade {
   id: string;
   sharepoint_item_id: string;
@@ -39,6 +50,8 @@ export interface Disponibilidade {
   justificativa: string;
   status: AvailabilityStatus;
   caminho_pasta: string;
+  link_arquivo?: string | null;
+  arquivos_links?: SharePointFileLink[] | null;
   source_created_at: string;
   source_updated_at?: string;
   created_at: string;
@@ -48,25 +61,6 @@ export interface Disponibilidade {
   deleted_at?: string | null;
   deleted_by?: string | null;
   deletion_reason?: string | null;
-}
-
-export interface DocumentItem {
-  fileId: string;
-  fileName: string;
-  contentType: string;
-  fileSize: number;
-  fileExtension: string;
-  caminhoArquivo: string;
-}
-
-export interface DocumentContentResponse {
-  sucesso: boolean;
-  mode: 'base64' | 'sharepoint_url';
-  fileName: string;
-  contentType: string;
-  contentBase64?: string;
-  sharepointUrl?: string;
-  isDemo?: boolean;
 }
 
 export interface Obra {
@@ -167,6 +161,8 @@ export interface SubmitAvailabilityResult {
   protocolo: string;
   status: AvailabilityStatus;
   caminhoPasta: string;
+  linkArquivo?: string | null;
+  arquivosLinks?: SharePointFileLink[];
   dataCriacao: string;
   isDemo: boolean;
   espelhoPendente?: boolean;

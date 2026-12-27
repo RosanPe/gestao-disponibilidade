@@ -71,6 +71,61 @@ function normalizeDecimal(value: unknown): string | null {
   return num.toFixed(2);
 }
 
+interface SharePointFileLink {
+  nome: string;
+  url: string;
+}
+
+function isHttpUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function joinSharePointUrl(baseUrl: string, relativePath: string): string | null {
+  const cleanBase = baseUrl.trim().replace(/\/+$/, "");
+  if (!isHttpUrl(cleanBase)) return null;
+  const rawRel = relativePath.trim();
+  if (!rawRel) return cleanBase;
+  const encodedSegments = rawRel
+    .split("/")
+    .filter(Boolean)
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+  return encodedSegments ? `${cleanBase}/${encodedSegments}` : cleanBase;
+}
+
+function extractArquivosLinks(raw: unknown): SharePointFileLink[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: SharePointFileLink[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const obj = entry as Record<string, unknown>;
+    const candidateUrl = obj.url ?? obj.link ?? obj.sharepointUrl ?? obj.href;
+    if (!isHttpUrl(candidateUrl)) continue;
+    const url = candidateUrl.trim();
+    if (seen.has(url)) continue;
+    seen.add(url);
+    const nome = String(obj.nome ?? obj.name ?? obj.fileName ?? "Anexo").trim() || "Anexo";
+    result.push({ nome, url });
+  }
+  return result;
+}
+
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "42703") return true;
+  const msg = String(error.message ?? "").toLowerCase();
+  return msg.includes("link_arquivo") || msg.includes("arquivos_links");
+}
+
 interface CreateAvailabilityPayload {
   solicitante: string;
   empresa: string;
@@ -249,30 +304,105 @@ Deno.serve(async (req) => {
     const spStatus = STATUS_PERMITIDOS.has(candidateStatus) ? candidateStatus : "Pendente";
     const syncStatus = hasRemoteId ? "synced" : "pending";
 
-    // Espelhamento somente após confirmação do fluxo (sem arquivos/Base64)
-    const { error: mirrorError } = await adminClient.from("disponibilidades_mirror").upsert(
+    const rawLinkCandidato =
+      rawData.linkArquivo ??
+      rawData.link_arquivo ??
+      rawData.urlArquivo ??
+      rawData.sharepointUrl ??
+      rawData.linkImagem ??
+      rawData.linkDocumento ??
+      rawData.link;
+
+    let linkArquivo: string | null = isHttpUrl(rawLinkCandidato) ? rawLinkCandidato.trim() : null;
+    let arquivosLinks: SharePointFileLink[] = extractArquivosLinks(
+      rawData.arquivosLinks ?? rawData.arquivos_links ?? rawData.linksArquivos,
+    );
+
+    if (!linkArquivo && isHttpUrl(caminhoPasta)) {
+      linkArquivo = caminhoPasta;
+    }
+
+    // Fallback: se o Fluxo 01 retornar apenas caminhoPasta relativo, monta links HTTPS a partir da base configurada
+    if (arquivosLinks.length === 0 && !linkArquivo && caminhoPasta && !isHttpUrl(caminhoPasta)) {
+      let baseUrl = (Deno.env.get("SHAREPOINT_BASE_URL") ?? "").trim();
+      if (!baseUrl) {
+        try {
+          const { data: settingRow } = await adminClient
+            .from("system_settings")
+            .select("value")
+            .eq("key", "sharepoint_base_url")
+            .maybeSingle();
+          const val = settingRow?.value;
+          if (typeof val === "string") {
+            baseUrl = val.trim();
+          } else if (val && typeof val === "object" && typeof (val as Record<string, unknown>).url === "string") {
+            baseUrl = String((val as Record<string, unknown>).url).trim();
+          }
+        } catch {
+          // ignore settings read errors
+        }
+      }
+
+      if (isHttpUrl(baseUrl)) {
+        if (arquivos.length > 0) {
+          for (const arq of arquivos) {
+            const relFile = `${caminhoPasta.replace(/\/+$/, "")}/${arq.nome}`;
+            const fullUrl = joinSharePointUrl(baseUrl, relFile);
+            if (fullUrl) {
+              arquivosLinks.push({ nome: arq.nome, url: fullUrl });
+            }
+          }
+          if (arquivosLinks.length > 0) {
+            linkArquivo = arquivosLinks[0].url;
+          }
+        } else {
+          linkArquivo = joinSharePointUrl(baseUrl, caminhoPasta);
+        }
+      }
+    }
+
+    if (!linkArquivo && arquivosLinks.length > 0) {
+      linkArquivo = arquivosLinks[0].url;
+    }
+
+    // Espelhamento somente após confirmação do fluxo (sem arquivos/Base64; apenas links HTTPS opcionais)
+    const baseMirrorPayload = {
+      sharepoint_item_id: sharepointItemId,
+      protocolo: protocolo || null,
+      solicitante,
+      empresa,
+      regional,
+      obra,
+      data_inicio: dataInicio,
+      data_fim: dataFim,
+      valor_solicitado: Number(valorSolicitado),
+      justificativa,
+      status: spStatus,
+      caminho_pasta: caminhoPasta,
+      source_created_at:
+        typeof rawData.dataCriacao === "string" && rawData.dataCriacao.trim().length > 0
+          ? rawData.dataCriacao
+          : new Date().toISOString(),
+      sync_status: syncStatus,
+      sync_error: null,
+    };
+
+    let { error: mirrorError } = await adminClient.from("disponibilidades_mirror").upsert(
       {
-        sharepoint_item_id: sharepointItemId,
-        protocolo: protocolo || null,
-        solicitante,
-        empresa,
-        regional,
-        obra,
-        data_inicio: dataInicio,
-        data_fim: dataFim,
-        valor_solicitado: Number(valorSolicitado),
-        justificativa,
-        status: spStatus,
-        caminho_pasta: caminhoPasta,
-        source_created_at:
-          typeof rawData.dataCriacao === "string" && rawData.dataCriacao.trim().length > 0
-            ? rawData.dataCriacao
-            : new Date().toISOString(),
-        sync_status: syncStatus,
-        sync_error: null,
+        ...baseMirrorPayload,
+        link_arquivo: linkArquivo,
+        arquivos_links: arquivosLinks,
       },
       { onConflict: "sharepoint_item_id" },
     );
+
+    if (isMissingColumnError(mirrorError)) {
+      // Compatibilidade com bancos que ainda não aplicaram a migration 202612270004
+      const fallbackResult = await adminClient
+        .from("disponibilidades_mirror")
+        .upsert(baseMirrorPayload, { onConflict: "sharepoint_item_id" });
+      mirrorError = fallbackResult.error;
+    }
 
     if (mirrorError) {
       await logIntegration({
@@ -291,6 +421,8 @@ Deno.serve(async (req) => {
           protocolo,
           status: spStatus,
           caminhoPasta,
+          linkArquivo,
+          arquivosLinks,
           mensagem:
             "Solicitação registrada com sucesso. A atualização no painel está em sincronização; não envie novamente.",
         },
@@ -303,11 +435,18 @@ Deno.serve(async (req) => {
       sharepointItemId,
       httpStatus: status,
       success: true,
-      metadata: { protocolo, caminhoPasta, quantidadeArquivos: arquivos.length, syncStatus },
+      metadata: {
+        protocolo,
+        caminhoPasta,
+        quantidadeArquivos: arquivos.length,
+        quantidadeLinks: arquivosLinks.length,
+        syncStatus,
+      },
     });
 
     try {
       await adminClient.from("audit_logs").insert({
+        actor_id: null,
         actor_email: "portal-publico",
         actor_role: "PUBLICO",
         action: "CREATE_AVAILABILITY",
@@ -327,6 +466,8 @@ Deno.serve(async (req) => {
       protocolo,
       status: spStatus,
       caminhoPasta,
+      linkArquivo,
+      arquivosLinks,
       dataCriacao:
         typeof rawData.dataCriacao === "string" && rawData.dataCriacao.trim().length > 0
           ? rawData.dataCriacao

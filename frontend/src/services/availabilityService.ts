@@ -118,6 +118,12 @@ export async function submitAvailability(
     const nextId = String(Math.max(15, ...demoItems.map((i) => Number(i.sharepoint_item_id) || 0)) + 1);
     const protocolo = `DEMO-2026-${nextId.padStart(6, '0')}`;
     const caminhoPasta = `/Documentos/Disponibilidade/${nextId}`;
+    const demoBase = 'https://energisa.sharepoint.com/sites/Disponibilidades';
+    const arquivosLinks = payload.arquivos.map((arq) => ({
+      nome: arq.nome,
+      url: `${demoBase}${caminhoPasta}/${encodeURIComponent(arq.nome)}`,
+    }));
+    const linkArquivo = arquivosLinks[0]?.url ?? `${demoBase}${caminhoPasta}`;
     const now = new Date().toISOString();
 
     const newItem: Disponibilidade = {
@@ -135,6 +141,8 @@ export async function submitAvailability(
       justificativa: payload.justificativa,
       status: 'Pendente',
       caminho_pasta: caminhoPasta,
+      link_arquivo: linkArquivo,
+      arquivos_links: arquivosLinks,
       source_created_at: now,
       created_at: now,
       updated_at: now,
@@ -166,6 +174,8 @@ export async function submitAvailability(
       protocolo,
       status: 'Pendente',
       caminhoPasta,
+      linkArquivo,
+      arquivosLinks,
       dataCriacao: now,
       isDemo: true,
       mensagem:
@@ -230,7 +240,7 @@ export async function listAvailabilities(filters: ListAvailabilityFilters = {}):
       if (filters.dataInicio && item.data_inicio < filters.dataInicio) return false;
       if (filters.dataFim && item.data_fim > filters.dataFim) return false;
       if (search) {
-        const haystack = `${item.protocolo} ${item.solicitante} ${item.empresa} ${item.regional} ${item.obra}`.toLowerCase();
+        const haystack = `${item.protocolo} ${item.solicitante} ${item.empresa} ${item.regional} ${item.obra} ${item.justificativa}`.toLowerCase();
         if (!haystack.includes(search)) return false;
       }
       return true;
@@ -261,7 +271,7 @@ export async function listAvailabilities(filters: ListAvailabilityFilters = {}):
   if (filters.search) {
     const escaped = filters.search.replace(/[%,()]/g, '');
     query = query.or(
-      `protocolo.ilike.%${escaped}%,solicitante.ilike.%${escaped}%,empresa.ilike.%${escaped}%,regional.ilike.%${escaped}%,obra.ilike.%${escaped}%`,
+      `protocolo.ilike.%${escaped}%,solicitante.ilike.%${escaped}%,empresa.ilike.%${escaped}%,regional.ilike.%${escaped}%,obra.ilike.%${escaped}%,justificativa.ilike.%${escaped}%`,
     );
   }
 

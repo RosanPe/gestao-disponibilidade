@@ -135,7 +135,9 @@ export function PublicAvailabilityForm() {
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="solicitante">Solicitante *</Label>
               <Input id="solicitante" placeholder="Ex.: João da Silva" {...register('solicitante')} />
-              {errors.solicitante && <p className="text-xs text-red-600">{errors.solicitante.message}</p>}
+              {errors.solicitante && (
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.solicitante.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -150,7 +152,9 @@ export function PublicAvailabilityForm() {
                   </option>
                 ))}
               </Select>
-              {errors.empresa && <p className="text-xs text-red-600">{errors.empresa.message}</p>}
+              {errors.empresa && (
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.empresa.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -165,7 +169,9 @@ export function PublicAvailabilityForm() {
                   </option>
                 ))}
               </Select>
-              {errors.regional && <p className="text-xs text-red-600">{errors.regional.message}</p>}
+              {errors.regional && (
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.regional.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -182,7 +188,7 @@ export function PublicAvailabilityForm() {
                   setValue('obra', sanitized, { shouldValidate: true, shouldDirty: true });
                 }}
               />
-              {errors.obra && <p className="text-xs text-red-600">{errors.obra.message}</p>}
+              {errors.obra && <p className="text-xs text-red-600 dark:text-red-400">{errors.obra.message}</p>}
             </div>
 
             <div className="space-y-1.5">
@@ -199,7 +205,7 @@ export function PublicAvailabilityForm() {
                 }}
               />
               {errors.valorSolicitado && (
-                <p className="text-xs text-red-600">{errors.valorSolicitado.message}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.valorSolicitado.message}</p>
               )}
             </div>
 
@@ -207,7 +213,7 @@ export function PublicAvailabilityForm() {
               <Label htmlFor="dataSolicitacao">Data da solicitação *</Label>
               <Input id="dataSolicitacao" type="date" {...register('dataSolicitacao')} />
               {errors.dataSolicitacao && (
-                <p className="text-xs text-red-600">{errors.dataSolicitacao.message}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.dataSolicitacao.message}</p>
               )}
             </div>
 
@@ -218,12 +224,14 @@ export function PublicAvailabilityForm() {
                 placeholder="Descreva o motivo operacional da disponibilidade solicitada…"
                 {...register('justificativa')}
               />
-              {errors.justificativa && <p className="text-xs text-red-600">{errors.justificativa.message}</p>}
+              {errors.justificativa && (
+                <p className="text-xs text-red-600 dark:text-red-400">{errors.justificativa.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="anexos" className="inline-flex items-center gap-1.5">
-                <Paperclip className="h-4 w-4 text-slate-500" />
+                <Paperclip className="h-4 w-4 text-slate-500 dark:text-slate-400" />
                 Documentos comprobatórios (PDF ou imagem, até 5 MB por arquivo)
               </Label>
               <Input
@@ -234,16 +242,16 @@ export function PublicAvailabilityForm() {
                 className="h-auto py-2"
                 onChange={handleFileChange}
               />
-              {fileError && <p className="text-xs text-red-600">{fileError}</p>}
+              {fileError && <p className="text-xs text-red-600 dark:text-red-400">{fileError}</p>}
               {selectedFiles.length > 0 && !fileError && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {selectedFiles.length} arquivo(s) selecionado(s): {selectedFiles.map((f) => f.name).join(', ')}.
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex justify-end border-t border-slate-100 pt-4">
+          <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
             <Button type="submit" disabled={isSubmitting || Boolean(fileError)} className="sm:w-auto w-full">
               <Send className="h-4 w-4" />
               {isSubmitting ? 'Enviando…' : 'Enviar Disponibilidade'}

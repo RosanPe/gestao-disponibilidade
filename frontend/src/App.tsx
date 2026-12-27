@@ -1,4 +1,5 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ThemeProvider } from '@/theme/ThemeContext';
 import { AuthProvider } from '@/auth/AuthContext';
 import { ProtectedRoute } from '@/auth/ProtectedRoute';
 import { PublicLayout } from '@/layouts/PublicLayout';
@@ -8,43 +9,45 @@ import { ConfirmacaoPage } from '@/pages/ConfirmacaoPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DisponibilidadesListPage } from '@/pages/DisponibilidadesListPage';
-import { DisponibilidadeDetailPage } from '@/pages/DisponibilidadeDetailPage';
 import { LotesPage } from '@/pages/LotesPage';
-import { AuditoriaPage } from '@/pages/AuditoriaPage';
 import { ConfiguracoesPage } from '@/pages/ConfiguracoesPage';
 
 export function App() {
   return (
-    <AuthProvider>
-      <HashRouter>
-        <Routes>
-          <Route path="/" element={<Navigate to="/solicitar" replace />} />
+    <ThemeProvider>
+      <AuthProvider>
+        <HashRouter>
+          <Routes>
+            <Route path="/" element={<Navigate to="/solicitar" replace />} />
 
-          {/* Portal Público */}
-          <Route element={<PublicLayout />}>
-            <Route path="/solicitar" element={<SolicitarPage />} />
-            <Route path="/confirmacao" element={<ConfirmacaoPage />} />
-          </Route>
-
-          {/* Login Administrativo */}
-          <Route path="/gestao/login" element={<LoginPage />} />
-
-          {/* Portal Administrativo Protegido */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/gestao" element={<AdminLayout />}>
-              <Route index element={<DashboardPage />} />
-              <Route path="disponibilidades" element={<DisponibilidadesListPage />} />
-              <Route path="disponibilidades/:id" element={<DisponibilidadeDetailPage />} />
-              <Route path="lotes" element={<LotesPage />} />
-              <Route path="auditoria" element={<AuditoriaPage />} />
-              <Route path="configuracoes" element={<ConfiguracoesPage />} />
+            {/* Portal Público */}
+            <Route element={<PublicLayout />}>
+              <Route path="/solicitar" element={<SolicitarPage />} />
+              <Route path="/confirmacao" element={<ConfirmacaoPage />} />
             </Route>
-          </Route>
 
-          <Route path="*" element={<Navigate to="/solicitar" replace />} />
-        </Routes>
-      </HashRouter>
-    </AuthProvider>
+            {/* Login Administrativo */}
+            <Route path="/gestao/login" element={<LoginPage />} />
+
+            {/* Portal Administrativo Protegido */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/gestao" element={<AdminLayout />}>
+                <Route index element={<DashboardPage />} />
+                <Route path="disponibilidades" element={<DisponibilidadesListPage />} />
+                <Route
+                  path="disponibilidades/:id"
+                  element={<Navigate to="/gestao/disponibilidades" replace />}
+                />
+                <Route path="lotes" element={<LotesPage />} />
+                <Route path="configuracoes" element={<ConfiguracoesPage />} />
+              </Route>
+            </Route>
+
+            <Route path="*" element={<Navigate to="/solicitar" replace />} />
+          </Routes>
+        </HashRouter>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 
