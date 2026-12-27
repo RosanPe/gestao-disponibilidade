@@ -219,12 +219,8 @@ export function DisponibilidadeDetailPage() {
                 <dd className="font-mono text-xs text-slate-800">{item.caminho_pasta}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">Data inicial</dt>
+                <dt className="text-xs text-slate-500">Data da solicitação</dt>
                 <dd className="font-medium text-slate-900">{formatDateBR(item.data_inicio)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">Data final</dt>
-                <dd className="font-medium text-slate-900">{formatDateBR(item.data_fim)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-slate-500">Sincronização</dt>

@@ -23,6 +23,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB por arquivo
 
+function getTodayIsoLocal(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function fileToBase64Payload(file: File): Promise<Flow01FilePayload> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -46,7 +54,6 @@ export function PublicAvailabilityForm() {
     register,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<AvailabilityFormValues>({
     resolver: zodResolver(availabilityFormSchema),
@@ -55,15 +62,13 @@ export function PublicAvailabilityForm() {
     defaultValues: {
       solicitante: '',
       obra: '',
-      dataInicio: '',
-      dataFim: '',
+      dataSolicitacao: getTodayIsoLocal(),
       valorSolicitado: '',
       justificativa: '',
       website: '',
     },
   });
 
-  const dataInicioValue = watch('dataInicio');
   const obraRegister = register('obra');
   const valorRegister = register('valorSolicitado');
 
@@ -97,8 +102,7 @@ export function PublicAvailabilityForm() {
           regional: payload.regional,
           obra: payload.obra,
           valorSolicitado: payload.valorSolicitado,
-          dataInicio: payload.dataInicio,
-          dataFim: payload.dataFim,
+          dataSolicitacao: payload.dataInicio,
           arquivosSelecionados: selectedFiles.map((f) => f.name),
         },
       });
@@ -199,16 +203,12 @@ export function PublicAvailabilityForm() {
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="dataInicio">Data inicial *</Label>
-              <Input id="dataInicio" type="date" {...register('dataInicio')} />
-              {errors.dataInicio && <p className="text-xs text-red-600">{errors.dataInicio.message}</p>}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="dataFim">Data final *</Label>
-              <Input id="dataFim" type="date" min={dataInicioValue || undefined} {...register('dataFim')} />
-              {errors.dataFim && <p className="text-xs text-red-600">{errors.dataFim.message}</p>}
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="dataSolicitacao">Data da solicitação *</Label>
+              <Input id="dataSolicitacao" type="date" {...register('dataSolicitacao')} />
+              {errors.dataSolicitacao && (
+                <p className="text-xs text-red-600">{errors.dataSolicitacao.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">

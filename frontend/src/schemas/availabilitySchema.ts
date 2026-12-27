@@ -57,55 +57,49 @@ export function normalizeValorSolicitado(raw: string): string {
   return cleaned;
 }
 
-export const availabilityFormSchema = z
-  .object({
-    solicitante: z.string().trim().min(3, 'Informe o nome completo do solicitante (mínimo 3 caracteres).'),
-    empresa: z.enum(EMPRESAS_PERMITIDAS, {
-      errorMap: () => ({ message: 'Selecione uma empresa válida.' }),
-    }),
-    regional: z.enum(REGIONAIS_PERMITIDAS, {
-      errorMap: () => ({ message: 'Selecione uma regional válida.' }),
-    }),
-    obra: z
-      .string()
-      .trim()
-      .regex(/^\d{4,20}$/, 'Informe o número da obra usando somente dígitos (ex.: 010260000).'),
-    dataInicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe uma data inicial válida.'),
-    dataFim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe uma data final válida.'),
-    valorSolicitado: z
-      .string()
-      .trim()
-      .refine((val) => val.length > 0 && /^[\d.,]+$/.test(val), 'Informe apenas números no valor solicitado.')
-      .transform((val) => normalizeValorSolicitado(val))
-      .refine((val) => /^\d+(\.\d{1,2})?$/.test(val), 'Informe um valor válido (ex.: 1500.00).')
-      .refine((val) => Number(val) > 0, 'O valor solicitado deve ser maior que zero.'),
-    justificativa: z.string().trim().min(5, 'Descreva a justificativa (mínimo 5 caracteres).'),
-    website: z.string().optional(),
-  })
-  .refine((data) => data.dataFim >= data.dataInicio, {
-    message: 'A data final não pode ser anterior à data inicial.',
-    path: ['dataFim'],
-  });
+export const availabilityFormSchema = z.object({
+  solicitante: z.string().trim().min(3, 'Informe o nome completo do solicitante (mínimo 3 caracteres).'),
+  empresa: z.enum(EMPRESAS_PERMITIDAS, {
+    errorMap: () => ({ message: 'Selecione uma empresa válida.' }),
+  }),
+  regional: z.enum(REGIONAIS_PERMITIDAS, {
+    errorMap: () => ({ message: 'Selecione uma regional válida.' }),
+  }),
+  obra: z
+    .string()
+    .trim()
+    .regex(/^\d{4,20}$/, 'Informe o número da obra usando somente dígitos (ex.: 010260000).'),
+  dataSolicitacao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe uma data válida.'),
+  valorSolicitado: z
+    .string()
+    .trim()
+    .refine((val) => val.length > 0 && /^[\d.,]+$/.test(val), 'Informe apenas números no valor solicitado.')
+    .transform((val) => normalizeValorSolicitado(val))
+    .refine((val) => /^\d+(\.\d{1,2})?$/.test(val), 'Informe um valor válido (ex.: 1500.00).')
+    .refine((val) => Number(val) > 0, 'O valor solicitado deve ser maior que zero.'),
+  justificativa: z.string().trim().min(5, 'Descreva a justificativa (mínimo 5 caracteres).'),
+  website: z.string().optional(),
+});
 
 export function buildFlow01Payload(input: {
   solicitante: string;
   empresa: EmpresaPermitida;
   regional: RegionalPermitida;
   obra: string;
-  dataInicio: string;
-  dataFim: string;
+  dataSolicitacao: string;
   valorSolicitado: string;
   justificativa: string;
   arquivos?: Flow01FilePayload[];
   website?: string;
 }): SubmitAvailabilityPayload {
+  const data = input.dataSolicitacao.trim();
   return {
     solicitante: input.solicitante.trim(),
     empresa: input.empresa,
     regional: input.regional,
     obra: sanitizeOnlyDigits(input.obra),
-    dataInicio: input.dataInicio.trim(),
-    dataFim: input.dataFim.trim(),
+    dataInicio: data,
+    dataFim: data,
     valorSolicitado: normalizeValorSolicitado(input.valorSolicitado),
     justificativa: input.justificativa.trim(),
     arquivos: (input.arquivos ?? []).map((arq) => ({

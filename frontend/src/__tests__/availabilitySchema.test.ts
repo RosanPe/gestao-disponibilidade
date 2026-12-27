@@ -15,8 +15,7 @@ describe('availabilityFormSchema & Fluxo 01 payload', () => {
       empresa: '(RE) ENERGISA',
       regional: 'Centro',
       obra: '010260000',
-      dataInicio: '2026-12-23',
-      dataFim: '2026-12-31',
+      dataSolicitacao: '2026-12-23',
       valorSolicitado: '1500.00',
       justificativa: 'Teste completo',
     });
@@ -32,7 +31,7 @@ describe('availabilityFormSchema & Fluxo 01 payload', () => {
       regional: 'Centro',
       obra: '010260000',
       dataInicio: '2026-12-23',
-      dataFim: '2026-12-31',
+      dataFim: '2026-12-23',
       valorSolicitado: '1500.00',
       justificativa: 'Teste completo',
       arquivos: [{ nome: 'comprovante.pdf', conteudoBase64: 'JVBERi0xLjQK' }],
@@ -53,8 +52,7 @@ describe('availabilityFormSchema & Fluxo 01 payload', () => {
       empresa: 'SOLLUZ',
       regional: 'Oeste',
       obra: '010260142',
-      dataInicio: '2026-12-10',
-      dataFim: '2026-12-20',
+      dataSolicitacao: '2026-12-10',
       valorSolicitado: '1.500,00',
       justificativa: 'Manutenção programada',
     });
@@ -68,8 +66,7 @@ describe('availabilityFormSchema & Fluxo 01 payload', () => {
       empresa: 'EMPRESA INVALIDA',
       regional: 'Centro',
       obra: '010260000',
-      dataInicio: '2026-12-23',
-      dataFim: '2026-12-31',
+      dataSolicitacao: '2026-12-23',
       valorSolicitado: '1500.00',
       justificativa: 'Teste de validação',
     });
@@ -80,8 +77,7 @@ describe('availabilityFormSchema & Fluxo 01 payload', () => {
       empresa: 'RENASCER',
       regional: 'Sudeste',
       obra: '010260000',
-      dataInicio: '2026-12-23',
-      dataFim: '2026-12-31',
+      dataSolicitacao: '2026-12-23',
       valorSolicitado: '1500.00',
       justificativa: 'Teste de validação',
     });
@@ -92,8 +88,7 @@ describe('availabilityFormSchema & Fluxo 01 payload', () => {
       empresa: 'MEGASUL',
       regional: 'Sul',
       obra: 'CT-2026-001',
-      dataInicio: '2026-12-23',
-      dataFim: '2026-12-31',
+      dataSolicitacao: '2026-12-23',
       valorSolicitado: '1500.00',
       justificativa: 'Teste de validação',
     });
@@ -104,22 +99,20 @@ describe('availabilityFormSchema & Fluxo 01 payload', () => {
       empresa: 'B.TOBACE',
       regional: 'Norte',
       obra: '010260000',
-      dataInicio: '2026-12-23',
-      dataFim: '2026-12-31',
+      dataSolicitacao: '2026-12-23',
       valorSolicitado: '1500abc',
       justificativa: 'Teste de validação',
     });
     expect(invalidValor.success).toBe(false);
   });
 
-  it('rejeita data final anterior à data inicial', () => {
+  it('rejeita data da solicitação inválida', () => {
     const result = availabilityFormSchema.safeParse({
       solicitante: 'João da Silva',
       empresa: '(RE) ENERGISA',
       regional: 'Leste',
       obra: '010260000',
-      dataInicio: '2026-12-31',
-      dataFim: '2026-12-23',
+      dataSolicitacao: '23/12/2026',
       valorSolicitado: '1500.00',
       justificativa: 'Teste de validação',
     });

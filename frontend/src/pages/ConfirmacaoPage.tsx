@@ -13,8 +13,7 @@ interface ConfirmationState {
   regional?: string;
   obra?: string;
   valorSolicitado?: string;
-  dataInicio?: string;
-  dataFim?: string;
+  dataSolicitacao?: string;
   arquivosSelecionados?: string[];
 }
 
@@ -88,9 +87,9 @@ export function ConfirmacaoPage() {
               <dd className="font-mono font-medium text-slate-900">{state.obra}</dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Período</dt>
+              <dt className="text-xs text-slate-500">Data da solicitação</dt>
               <dd className="font-medium text-slate-900">
-                {formatDateBR(state.dataInicio ?? '')} a {formatDateBR(state.dataFim ?? '')}
+                {formatDateBR(state.dataSolicitacao ?? '')}
               </dd>
             </div>
             <div>

@@ -168,7 +168,7 @@ export function DisponibilidadesListPage() {
                   <Th>Empresa</Th>
                   <Th>Regional</Th>
                   <Th>Obra</Th>
-                  <Th>Período</Th>
+                  <Th>Data da solicitação</Th>
                   <Th className="text-right">Valor Solicitado</Th>
                   <Th>Status</Th>
                   <Th>Envio</Th>
@@ -191,7 +191,7 @@ export function DisponibilidadesListPage() {
                       <Td>{item.regional}</Td>
                       <Td className="font-mono text-xs">{item.obra}</Td>
                       <Td className="whitespace-nowrap text-xs">
-                        {formatDateBR(item.data_inicio)} — {formatDateBR(item.data_fim)}
+                        {formatDateBR(item.data_inicio)}
                       </Td>
                       <Td className="text-right font-medium whitespace-nowrap">
                         {formatCurrency(item.valor_solicitado)}

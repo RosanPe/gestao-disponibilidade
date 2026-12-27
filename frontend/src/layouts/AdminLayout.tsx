@@ -2,11 +2,8 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Building2,
-  CalendarDays,
-  CreditCard,
   FileSpreadsheet,
   FolderKanban,
-  HardHat,
   History,
   LayoutDashboard,
   LogOut,
@@ -24,10 +21,7 @@ import type { AppRole } from '@/types/domain';
 const NAV_ITEMS = [
   { to: '/gestao', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/gestao/disponibilidades', label: 'Disponibilidades', icon: FileSpreadsheet, end: false },
-  { to: '/gestao/calendario', label: 'Calendário', icon: CalendarDays, end: false },
   { to: '/gestao/lotes', label: 'Lotes', icon: FolderKanban, end: false },
-  { to: '/gestao/pagamentos', label: 'Pagamentos', icon: CreditCard, end: false },
-  { to: '/gestao/obras', label: 'Obras', icon: HardHat, end: false },
   { to: '/gestao/auditoria', label: 'Auditoria', icon: History, end: false },
   { to: '/gestao/configuracoes', label: 'Configurações', icon: Settings, end: false },
 ];
