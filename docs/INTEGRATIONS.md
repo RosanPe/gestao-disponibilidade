@@ -83,10 +83,11 @@ Para refletir aprovações/reprovações no SharePoint sem quebrar o cadastro at
 {
   "acao": "listar_arquivos",
   "sharepointItemId": "6",
-  "caminhoPasta": "/Documentos/Disponibilidade/6"
+  "caminhoPasta": "/Shared Documents/Disponibilidade/6"
 }
 ```
 **Response:**
+A Edge Function `get-availability-files` aceita tanto o formato padronizado abaixo quanto o array bruto retornado diretamente pela ação **`List folder`** do SharePoint no Power Automate (`Id`, `Name`, `DisplayName`, `Path`, `Size`, `MediaType`, `IsFolder`):
 ```json
 {
   "sucesso": true,
@@ -97,7 +98,7 @@ Para refletir aprovações/reprovações no SharePoint sem quebrar o cadastro at
       "contentType": "application/pdf",
       "fileSize": 245760,
       "fileExtension": "pdf",
-      "caminhoArquivo": "/Documentos/Disponibilidade/6/comprovante.pdf"
+      "caminhoArquivo": "/Shared Documents/Disponibilidade/6/comprovante.pdf"
     }
   ]
 }
@@ -109,12 +110,14 @@ Para refletir aprovações/reprovações no SharePoint sem quebrar o cadastro at
 {
   "acao": "obter_arquivo",
   "sharepointItemId": "6",
-  "caminhoPasta": "/Documentos/Disponibilidade/6",
-  "fileId": "sp-file-01"
+  "caminhoPasta": "/Shared Documents/Disponibilidade/6",
+  "fileId": "sp-file-01",
+  "caminhoArquivo": "/Shared Documents/Disponibilidade/6/comprovante.pdf"
 }
 ```
 **Response:**
-- Para PDFs e imagens pequenos: `{ "sucesso": true, "mode": "base64", "fileName": "...", "contentType": "...", "contentBase64": "..." }` (nunca persistido no Supabase).
+- A Edge Function `get-file-content` aceita tanto o retorno nativo da ação **`Get file content`** do SharePoint (`{ "$content-type": "...", "$content": "..." }`) quanto o formato padronizado abaixo (nunca persistido no Supabase):
+- Para PDFs e imagens pequenos: `{ "sucesso": true, "mode": "base64", "fileName": "...", "contentType": "...", "contentBase64": "..." }`.
 - Para arquivos grandes: `{ "sucesso": true, "mode": "sharepoint_url", "fileName": "...", "contentType": "...", "sharepointUrl": "https://..." }`.
 
 ---

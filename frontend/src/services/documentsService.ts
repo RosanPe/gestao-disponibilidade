@@ -21,6 +21,23 @@ function buildDemoSvgDataBase64(label: string): string {
   return btoa(unescape(encodeURIComponent(svg)));
 }
 
+async function extractFunctionError(error: unknown, fallback: string, functionName: string): Promise<string> {
+  const err = error as { message?: string; context?: Response };
+  if (err?.context && typeof err.context.json === 'function') {
+    try {
+      const body = (await err.context.json()) as { erro?: string; message?: string };
+      if (body.erro || body.message) return body.erro ?? body.message!;
+    } catch {
+      // ignore non-JSON body
+    }
+  }
+  const msg = err?.message ?? fallback;
+  if (msg.includes('Failed to send a request to the Edge Function')) {
+    return `A Edge Function "${functionName}" ainda não está publicada no Supabase ou POWER_AUTOMATE_FILES_URL não foi configurado.`;
+  }
+  return msg;
+}
+
 export async function listAvailabilityFiles(sharepointItemId: string): Promise<{
   arquivos: DocumentItem[];
   isDemo: boolean;
@@ -38,7 +55,16 @@ export async function listAvailabilityFiles(sharepointItemId: string): Promise<{
       body: { sharepointItemId },
     },
   );
-  if (error || !data) throw new Error(error?.message ?? 'Erro ao listar arquivos da pasta no SharePoint.');
+  if (error) {
+    throw new Error(
+      await extractFunctionError(
+        error,
+        'Erro ao listar arquivos da pasta no SharePoint.',
+        'get-availability-files',
+      ),
+    );
+  }
+  if (!data) throw new Error('Resposta vazia ao listar documentos.');
   return { arquivos: data.arquivos ?? [], isDemo: false };
 }
 
@@ -69,8 +95,18 @@ export async function getAvailabilityFileContent(
   }
 
   const { data, error } = await supabase.functions.invoke<DocumentContentResponse>('get-file-content', {
-    body: { sharepointItemId, fileId: file.fileId },
+    body: {
+      sharepointItemId,
+      fileId: file.fileId,
+      fileName: file.fileName,
+      caminhoArquivo: file.caminhoArquivo,
+    },
   });
-  if (error || !data) throw new Error(error?.message ?? 'Erro ao obter conteúdo do documento.');
+  if (error) {
+    throw new Error(
+      await extractFunctionError(error, 'Erro ao obter conteúdo do documento.', 'get-file-content'),
+    );
+  }
+  if (!data) throw new Error('Resposta vazia ao carregar conteúdo do arquivo.');
   return { ...data, isDemo: false };
 }

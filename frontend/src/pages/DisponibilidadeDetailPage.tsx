@@ -43,6 +43,7 @@ export function DisponibilidadeDetailPage() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [actionErr, setActionErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const {
@@ -87,22 +88,27 @@ export function DisponibilidadeDetailPage() {
   const onValidate = async (values: ValidationFormValues) => {
     if (!item || !user) return;
     setActionMsg(null);
-    const parsedValor =
-      (values.acao === 'Aprovar' || values.acao === 'Marcar como Paga') && values.valorAprovado
-        ? Number(values.valorAprovado.replace(',', '.'))
-        : undefined;
+    setActionErr(null);
+    try {
+      const parsedValor =
+        (values.acao === 'Aprovar' || values.acao === 'Marcar como Paga') && values.valorAprovado
+          ? Number(values.valorAprovado.replace(',', '.'))
+          : undefined;
 
-    await validateAvailability({
-      sharepointItemId: item.sharepoint_item_id,
-      acao: values.acao,
-      parecer: values.parecer,
-      valorAprovado: parsedValor && !Number.isNaN(parsedValor) ? parsedValor : undefined,
-      actorEmail: user.email,
-      actorRole: user.role,
-    });
-    setActionMsg(`Validação registrada com sucesso (${values.acao}).`);
-    reset({ acao: 'Aprovar', valorAprovado: '', parecer: '' });
-    await loadAll();
+      await validateAvailability({
+        sharepointItemId: item.sharepoint_item_id,
+        acao: values.acao,
+        parecer: values.parecer,
+        valorAprovado: parsedValor && !Number.isNaN(parsedValor) ? parsedValor : undefined,
+        actorEmail: user.email,
+        actorRole: user.role,
+      });
+      setActionMsg(`Validação registrada com sucesso (${values.acao}).`);
+      reset({ acao: user.role === 'FINANCEIRO' ? 'Marcar como Paga' : 'Aprovar', valorAprovado: '', parecer: '' });
+      await loadAll();
+    } catch (err) {
+      setActionErr(err instanceof Error ? err.message : 'Erro ao registrar validação.');
+    }
   };
 
   if (loading) {
@@ -121,7 +127,8 @@ export function DisponibilidadeDetailPage() {
   }
 
   const allowDelete = user ? canDeleteAvailability(user.role) : false;
-  const allowValidate = user ? canValidateAvailability(user.role) : false;
+  const allowValidate = user ? canValidateAvailability(user.role) || user.role === 'FINANCEIRO' : false;
+  const isFinanceOnly = user?.role === 'FINANCEIRO';
 
   const tabs: Array<{ key: TabKey; label: string; icon: React.ElementType }> = [
     { key: 'geral', label: 'Dados gerais', icon: Info },
@@ -266,6 +273,7 @@ export function DisponibilidadeDetailPage() {
       {tab === 'validacao' && (
         <div className="space-y-4">
           {actionMsg && <Alert variant="success">{actionMsg}</Alert>}
+          {actionErr && <Alert variant="danger">{actionErr}</Alert>}
 
           <Card>
             <CardHeader>
@@ -282,10 +290,10 @@ export function DisponibilidadeDetailPage() {
                     <div className="space-y-1.5">
                       <Label htmlFor="val-acao">Ação</Label>
                       <Select id="val-acao" {...register('acao')}>
-                        <option value="Aprovar">Aprovar</option>
-                        <option value="Reprovar">Reprovar</option>
+                        {!isFinanceOnly && <option value="Aprovar">Aprovar</option>}
+                        {!isFinanceOnly && <option value="Reprovar">Reprovar</option>}
                         <option value="Marcar como Paga">Marcar como Paga</option>
-                        <option value="Retornar para Pendente">Retornar para Pendente</option>
+                        {!isFinanceOnly && <option value="Retornar para Pendente">Retornar para Pendente</option>}
                       </Select>
                     </div>
 

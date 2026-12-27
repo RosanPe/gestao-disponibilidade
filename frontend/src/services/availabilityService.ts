@@ -314,11 +314,21 @@ export async function getValidationHistory(sharepointItemId: string): Promise<Va
   }
   const { data, error } = await supabase
     .from('validacoes')
-    .select('*')
+    .select('*, profiles:validated_by(email)')
     .eq('sharepoint_item_id', sharepointItemId)
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
-  return (data ?? []) as ValidacaoRecord[];
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    sharepoint_item_id: String(row.sharepoint_item_id),
+    acao: row.acao as ValidationAction,
+    status_anterior: row.status_anterior as AvailabilityStatus,
+    status_novo: row.status_novo as AvailabilityStatus,
+    valor_aprovado: row.valor_aprovado === null ? null : Number(row.valor_aprovado),
+    parecer: String(row.parecer ?? ''),
+    actor_email: (row as { profiles?: { email?: string } | null }).profiles?.email ?? 'usuário corporativo',
+    created_at: String(row.created_at),
+  }));
 }
 
 export async function getAuditLogs(sharepointItemId?: string): Promise<AuditLogEntry[]> {
@@ -401,7 +411,22 @@ export async function validateAvailability(params: {
       valorAprovado: params.valorAprovado,
     },
   });
-  if (error || !data) throw new Error(error?.message ?? 'Erro ao registrar validação.');
+  if (error) {
+    const err = error as { message?: string; context?: Response };
+    if (err.context && typeof err.context.json === 'function') {
+      try {
+        const body = (await err.context.json()) as { erro?: string; message?: string };
+        if (body.erro || body.message) throw new Error(body.erro ?? body.message);
+      } catch (inner) {
+        if (inner instanceof Error && inner.message !== error.message) throw inner;
+      }
+    }
+    if (error.message?.includes('Failed to send a request to the Edge Function')) {
+      throw new Error('A Edge Function "update-availability" ainda não foi publicada no Supabase.');
+    }
+    throw new Error(error.message ?? 'Erro ao registrar validação.');
+  }
+  if (!data) throw new Error('Erro ao registrar validação.');
   return data.status;
 }
 
@@ -444,5 +469,21 @@ export async function deleteAvailability(params: {
       justificativa: params.justificativa,
     },
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    const err = error as { message?: string; context?: Response };
+    if (err.context && typeof err.context.json === 'function') {
+      try {
+        const body = (await err.context.json()) as { erro?: string; message?: string };
+        if (body.erro || body.message) throw new Error(body.erro ?? body.message);
+      } catch (inner) {
+        if (inner instanceof Error && inner.message !== error.message) throw inner;
+      }
+    }
+    if (error.message?.includes('Failed to send a request to the Edge Function')) {
+      throw new Error(
+        'A Edge Function "delete-availability" ainda não foi publicada no Supabase (ou POWER_AUTOMATE_DELETE_URL não foi configurado).',
+      );
+    }
+    throw new Error(error.message);
+  }
 }

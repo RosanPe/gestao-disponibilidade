@@ -1,11 +1,21 @@
-import { useEffect, useState } from 'react';
-import { ExternalLink, Eye, FileText, Image as ImageIcon, Loader2, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Download, ExternalLink, Eye, FileText, Image as ImageIcon, Loader2, RefreshCw } from 'lucide-react';
 import { getAvailabilityFileContent, listAvailabilityFiles } from '@/services/documentsService';
 import type { DocumentContentResponse, DocumentItem } from '@/types/domain';
 import { formatFileSize } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+
+function base64ToBlob(base64: string, contentType: string): Blob {
+  const cleaned = base64.includes(',') ? base64.split(',')[1] : base64;
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: contentType || 'application/octet-stream' });
+}
 
 export function DocumentViewerPanel({
   sharepointItemId,
@@ -23,6 +33,22 @@ export function DocumentViewerPanel({
   const [content, setContent] = useState<DocumentContentResponse | null>(null);
   const [loadingContent, setLoadingContent] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
+
+  const blobUrl = useMemo(() => {
+    if (!content || content.mode !== 'base64' || !content.contentBase64) return null;
+    try {
+      const blob = base64ToBlob(content.contentBase64, content.contentType);
+      return URL.createObjectURL(blob);
+    } catch {
+      return null;
+    }
+  }, [content]);
+
+  useEffect(() => {
+    return () => {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [blobUrl]);
 
   const loadFiles = async () => {
     setLoadingList(true);
@@ -58,13 +84,16 @@ export function DocumentViewerPanel({
     }
   };
 
-  const downloadDataUrl = (res: DocumentContentResponse) => {
-    if (!res.contentBase64) return;
+  const downloadFile = (res: DocumentContentResponse) => {
+    if (!blobUrl) return;
     const link = document.createElement('a');
-    link.href = `data:${res.contentType};base64,${res.contentBase64}`;
+    link.href = blobUrl;
     link.download = res.fileName;
     link.click();
   };
+
+  const isPreviewableImage = content?.contentType.startsWith('image/');
+  const isPreviewablePdf = content?.contentType === 'application/pdf';
 
   return (
     <div className="space-y-4">
@@ -86,7 +115,7 @@ export function DocumentViewerPanel({
 
       <Alert variant="info">
         Os documentos são consultados sob demanda via <strong>PA_DISPONIBILIDADE_ARQUIVOS</strong> e nunca são
-        armazenados no Supabase. Conteúdo Base64 é utilizado apenas em memória para pré-visualização temporária.
+        armazenados no Supabase. Conteúdo Base64 é convertido em memória apenas para pré-visualização temporária.
       </Alert>
 
       {listError && <Alert variant="danger">{listError}</Alert>}
@@ -156,10 +185,23 @@ export function DocumentViewerPanel({
               <div className="flex flex-1 flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                   <span className="text-sm font-semibold text-slate-800">{content.fileName}</span>
-                  {content.mode === 'base64' && content.contentBase64 && (
-                    <Button variant="outline" size="sm" onClick={() => downloadDataUrl(content)}>
-                      Baixar
-                    </Button>
+                  {content.mode === 'base64' && blobUrl && (
+                    <div className="flex gap-2">
+                      {isPreviewablePdf && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => window.open(blobUrl, '_blank', 'noopener')}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          Abrir em nova aba
+                        </Button>
+                      )}
+                      <Button variant="outline" size="sm" onClick={() => downloadFile(content)}>
+                        <Download className="h-3.5 w-3.5" />
+                        Baixar
+                      </Button>
+                    </div>
                   )}
                 </div>
 
@@ -181,18 +223,26 @@ export function DocumentViewerPanel({
                       {content.isDemo ? 'Indisponível em modo DEMO' : 'Abrir no SharePoint'}
                     </Button>
                   </div>
-                ) : content.contentType === 'application/pdf' ? (
+                ) : isPreviewablePdf && blobUrl ? (
                   <iframe
                     title={content.fileName}
-                    src={`data:application/pdf;base64,${content.contentBase64}`}
-                    className="h-[420px] w-full rounded border border-slate-200 bg-white"
+                    src={blobUrl}
+                    className="h-[460px] w-full rounded border border-slate-200 bg-white"
+                  />
+                ) : isPreviewableImage && blobUrl ? (
+                  <img
+                    src={blobUrl}
+                    alt={content.fileName}
+                    className="max-h-[460px] w-full rounded border border-slate-200 bg-white object-contain"
                   />
                 ) : (
-                  <img
-                    src={`data:${content.contentType};base64,${content.contentBase64}`}
-                    alt={content.fileName}
-                    className="max-h-[420px] w-full rounded border border-slate-200 bg-white object-contain"
-                  />
+                  <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-white border border-slate-200 p-6 text-center">
+                    <FileText className="h-10 w-10 text-slate-500" />
+                    <p className="text-sm font-medium text-slate-900">Pré-visualização não suportada</p>
+                    <p className="text-xs text-slate-500">
+                      Clique em <strong>Baixar</strong> para abrir o arquivo no aplicativo correspondente.
+                    </p>
+                  </div>
                 )}
               </div>
             )}
