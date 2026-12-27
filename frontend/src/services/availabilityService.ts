@@ -288,6 +288,10 @@ export async function getAllActiveAvailabilities(): Promise<Disponibilidade[]> {
   return (data ?? []) as Disponibilidade[];
 }
 
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
 export async function getAvailabilityById(idOrSpId: string): Promise<Disponibilidade | null> {
   if (!isSupabaseConfigured || !supabase) {
     return (
@@ -297,12 +301,10 @@ export async function getAvailabilityById(idOrSpId: string): Promise<Disponibili
     );
   }
 
-  const { data, error } = await supabase
-    .from('disponibilidades_mirror')
-    .select('*')
-    .or(`id.eq.${idOrSpId},sharepoint_item_id.eq.${idOrSpId}`)
-    .is('deleted_at', null)
-    .maybeSingle();
+  const baseQuery = supabase.from('disponibilidades_mirror').select('*').is('deleted_at', null);
+  const { data, error } = isUuid(idOrSpId)
+    ? await baseQuery.eq('id', idOrSpId).maybeSingle()
+    : await baseQuery.eq('sharepoint_item_id', idOrSpId).maybeSingle();
 
   if (error) throw new Error(error.message);
   return data as Disponibilidade | null;

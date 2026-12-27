@@ -44,6 +44,7 @@ export function DisponibilidadeDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const {
@@ -62,6 +63,7 @@ export function DisponibilidadeDetailPage() {
   const loadAll = async () => {
     if (!id) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const record = await getAvailabilityById(id);
       setItem(record);
@@ -75,6 +77,9 @@ export function DisponibilidadeDetailPage() {
         setValidacoes(vals);
         setLogs(audit);
       }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Erro ao carregar disponibilidade.');
+      setItem(null);
     } finally {
       setLoading(false);
     }
@@ -118,7 +123,13 @@ export function DisponibilidadeDetailPage() {
   if (!item) {
     return (
       <div className="space-y-4">
-        <Alert variant="warning">Disponibilidade não encontrada ou marcada como excluída.</Alert>
+        {loadError ? (
+          <Alert variant="danger" title="Erro ao carregar disponibilidade">
+            {loadError}
+          </Alert>
+        ) : (
+          <Alert variant="warning">Disponibilidade não encontrada ou marcada como excluída.</Alert>
+        )}
         <Link to="/gestao/disponibilidades">
           <Button variant="outline">Voltar para listagem</Button>
         </Link>
