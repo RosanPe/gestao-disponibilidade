@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2, FlaskConical, KeyRound, Mail, ShieldCheck } from 'lucide-react';
+import { Building2, FlaskConical, KeyRound, Mail, RefreshCw, ShieldCheck } from 'lucide-react';
 import { corporateLoginSchema } from '@/schemas/availabilitySchema';
 import { useAuth } from '@/auth/AuthContext';
 import { DemoBanner } from '@/components/DemoBanner';
@@ -12,13 +12,27 @@ import { Input, Label, Select } from '@/components/ui/form-controls';
 import { Alert } from '@/components/ui/alert';
 import type { AppRole } from '@/types/domain';
 
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export function LoginPage() {
   const navigate = useNavigate();
-  const { user, isDemoMode, requestOtp, verifyOtp, signInWithMicrosoft, loginDemo } = useAuth();
+  const {
+    user,
+    isDemoMode,
+    isMicrosoftOAuthEnabled,
+    requestOtp,
+    verifyOtp,
+    signInWithMicrosoft,
+    loginDemo,
+  } = useAuth();
   const [step, setStep] = useState<'email' | 'otp'>('email');
   const [otpEmail, setOtpEmail] = useState('');
   const [otpToken, setOtpToken] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [microsoftLoading, setMicrosoftLoading] = useState(false);
   const [demoRole, setDemoRole] = useState<AppRole>('ADMIN');
 
@@ -30,29 +44,65 @@ export function LoginPage() {
     resolver: zodResolver(corporateLoginSchema),
   });
 
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
+
   if (user) {
     return <Navigate to="/gestao" replace />;
   }
 
   const handleRequestOtp = async ({ email }: { email: string }) => {
     setError(null);
+    setInfoMessage(null);
     try {
       await requestOtp(email);
       setOtpEmail(email);
+      setOtpToken('');
       setStep('otp');
+      setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao enviar acesso para o e-mail corporativo.');
+      setError(err instanceof Error ? err.message : 'Falha ao enviar o código por e-mail.');
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (cooldown > 0 || !otpEmail) return;
+    setError(null);
+    setInfoMessage(null);
+    setResending(true);
+    try {
+      await requestOtp(otpEmail);
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      setInfoMessage('Um novo código foi enviado para o seu e-mail corporativo.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível reenviar o código.');
+    } finally {
+      setResending(false);
     }
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleaned = otpToken.replace(/\D/g, '');
+    if (cleaned.length < 6) {
+      setError('Digite o código numérico completo recebido no e-mail.');
+      return;
+    }
     setError(null);
+    setInfoMessage(null);
+    setVerifying(true);
     try {
-      await verifyOtp(otpEmail, otpToken);
+      await verifyOtp(otpEmail, cleaned);
       navigate('/gestao');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Código OTP inválido.');
+      setError(err instanceof Error ? err.message : 'Código inválido ou expirado.');
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -87,15 +137,16 @@ export function LoginPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>{step === 'email' ? 'Entrar com E-mail Corporativo' : 'Confirmar Acesso'}</CardTitle>
+              <CardTitle>{step === 'email' ? 'Entrar com E-mail Corporativo' : 'Confirmar Código'}</CardTitle>
               <CardDescription>
                 {step === 'email'
-                  ? 'Qualquer colaborador @energisa.com.br pode entrar sem cadastro prévio via e-mail (código OTP ou link no Outlook) ou conta Microsoft.'
-                  : `Enviamos o acesso para ${otpEmail}. Digite o código de 6 dígitos recebido ou clique diretamente no link enviado ao seu Outlook.`}
+                  ? 'Informe seu e-mail @energisa.com.br para receber um código numérico de acesso.'
+                  : `Informe o código numérico recebido em ${otpEmail}.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {error && <Alert variant="danger">{error}</Alert>}
+              {infoMessage && <Alert variant="success">{infoMessage}</Alert>}
 
               {step === 'email' ? (
                 <div className="space-y-4">
@@ -116,53 +167,76 @@ export function LoginPage() {
                         ? 'Login corporativo disponível após configurar Supabase'
                         : isSubmitting
                           ? 'Enviando…'
-                          : 'Receber código / link no Outlook'}
+                          : 'Enviar código por e-mail'}
                     </Button>
                   </form>
 
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t border-slate-200" />
-                    </div>
-                    <div className="relative flex justify-center text-xs uppercase">
-                      <span className="bg-white px-2 text-slate-400">ou</span>
-                    </div>
-                  </div>
+                  {isMicrosoftOAuthEnabled && (
+                    <>
+                      <div className="relative">
+                        <div className="absolute inset-0 flex items-center">
+                          <span className="w-full border-t border-slate-200" />
+                        </div>
+                        <div className="relative flex justify-center text-xs uppercase">
+                          <span className="bg-white px-2 text-slate-400">ou</span>
+                        </div>
+                      </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    disabled={isDemoMode || microsoftLoading}
-                    onClick={handleMicrosoftLogin}
-                  >
-                    <ShieldCheck className="h-4 w-4 text-brand-700" />
-                    {microsoftLoading ? 'Redirecionando…' : 'Entrar com Microsoft / Outlook'}
-                  </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        disabled={isDemoMode || microsoftLoading}
+                        onClick={handleMicrosoftLogin}
+                      >
+                        <ShieldCheck className="h-4 w-4 text-brand-700" />
+                        {microsoftLoading ? 'Redirecionando…' : 'Entrar com Microsoft / Outlook'}
+                      </Button>
+                    </>
+                  )}
                 </div>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
-                  <Alert variant="info">
-                    Verifique sua caixa de entrada (e spam) no Outlook. Se o e-mail trouxer um link de acesso, basta
-                    clicar nele; se trouxer um código numérico, informe abaixo.
-                  </Alert>
                   <div className="space-y-1.5">
-                    <Label htmlFor="otp">Código de verificação (opcional se clicou no link)</Label>
+                    <Label htmlFor="otp">Código de acesso</Label>
                     <Input
                       id="otp"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={8}
                       placeholder="000000"
+                      className="text-center text-lg font-mono tracking-[0.3em]"
                       value={otpToken}
-                      onChange={(e) => setOtpToken(e.target.value)}
+                      onChange={(e) => setOtpToken(e.target.value.replace(/\D/g, '').slice(0, 8))}
                     />
                   </div>
                   <div className="flex gap-2">
-                    <Button type="button" variant="outline" onClick={() => setStep('email')}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setStep('email');
+                        setError(null);
+                        setInfoMessage(null);
+                      }}
+                    >
                       Voltar
                     </Button>
-                    <Button type="submit" className="flex-1" disabled={!otpToken.trim()}>
+                    <Button type="submit" className="flex-1" disabled={verifying || otpToken.length < 6}>
                       <KeyRound className="h-4 w-4" />
-                      Validar e Entrar
+                      {verifying ? 'Validando…' : 'Validar e Entrar'}
                     </Button>
+                  </div>
+                  <div className="flex items-center justify-center pt-1">
+                    <button
+                      type="button"
+                      disabled={cooldown > 0 || resending}
+                      onClick={handleResendOtp}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline disabled:text-slate-400 disabled:no-underline"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
+                      {cooldown > 0 ? `Reenviar código em ${cooldown}s` : 'Reenviar código'}
+                    </button>
                   </div>
                 </form>
               )}

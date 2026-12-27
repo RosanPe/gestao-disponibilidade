@@ -6,6 +6,7 @@ interface AuthContextValue {
   user: AuthSessionUser | null;
   loading: boolean;
   isDemoMode: boolean;
+  isMicrosoftOAuthEnabled: boolean;
   requestOtp: (email: string) => Promise<void>;
   verifyOtp: (email: string, token: string) => Promise<void>;
   signInWithMicrosoft: () => Promise<void>;
@@ -16,6 +17,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const DEMO_USER_STORAGE_KEY = 'gestao-disp-demo-user';
+const isMicrosoftOAuthEnabled = import.meta.env.VITE_ENABLE_MICROSOFT_OAUTH === 'true';
 
 function makeDemoUser(role: AppRole): AuthSessionUser {
   const emailByRole: Record<AppRole, string> = {
@@ -134,7 +136,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: normalized,
       options: {
         shouldCreateUser: true,
-        emailRedirectTo: getRedirectUrl(),
       },
     });
     if (error) throw new Error(error.message);
@@ -202,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         isDemoMode: !isSupabaseConfigured,
+        isMicrosoftOAuthEnabled,
         requestOtp,
         verifyOtp,
         signInWithMicrosoft,

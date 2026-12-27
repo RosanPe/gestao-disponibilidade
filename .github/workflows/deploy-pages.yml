@@ -45,6 +45,7 @@ jobs:
           VITE_BASE_PATH: /gestao-disponibilidade/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ENABLE_MICROSOFT_OAUTH: ${{ vars.VITE_ENABLE_MICROSOFT_OAUTH || secrets.VITE_ENABLE_MICROSOFT_OAUTH }}
         run: npm run build
 
       - name: Upload Pages artifact
